@@ -15,7 +15,7 @@
 // ---- partida ----
 /** Duración de la partida en segundos. */
 export const DURACION_PARTIDA = 300;
-/** Jugadores por partida: el local y el resto bots. */
+/** Máximo de jugadores por partida, contando personas y bots. */
 export const CANTIDAD_JUGADORES = 6;
 /** Nombres de los bots, sacados del diseño. */
 export const NOMBRES_BOTS = ['Rival_02', 'Tamer77', 'xX_Koji', 'Mimi_ai', 'Taichi'];
@@ -104,3 +104,11 @@ export const INTERVALO_ZONA = 60;
 export const VELOCIDAD_CIERRE_ZONA = 40;
 /** Fraccion del puntaje maximo que se pierde por segundo afuera de la zona. */
 export const DANO_ZONA = 0.05;
+
+// ---- servidor ----
+/** Veces por segundo que el servidor corre la lógica. */
+export const TICKS_POR_SEGUNDO = 30;
+/** Veces por segundo que se manda el estado a la sala, menos que los ticks para que pese menos. */
+export const ENVIOS_POR_SEGUNDO = 15;
+/** Cada cuántos envíos van todos los orbes completos (los demás solo llevan los cambios). */
+export const ENVIOS_ORBES_COMPLETOS = 15;
