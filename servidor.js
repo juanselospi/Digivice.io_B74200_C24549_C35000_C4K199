@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
+import { escucharSalas } from './servidor/salas.js';
 
 /** Puerto donde escucha. Se cambia con: PORT=4000 npm start */
 const PUERTO = Number(process.env.PORT) || 3000;
@@ -61,7 +62,6 @@ function avisarError(error) {
 }
 
 const servidorHttp = createServer(crearApp());
-// los mensajes de la tabla de docs/entrega-06.md los atiende servidor/salas.js (persona 1)
-new Server(servidorHttp);
+escucharSalas(new Server(servidorHttp));
 servidorHttp.on('error', avisarError);
 servidorHttp.listen(PUERTO, avisarDirecciones);
