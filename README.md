@@ -9,7 +9,8 @@ CI-0137 - Desarrollo de Web
 Profesora: Mariana Núñez Arguedas
 
 **Sitio publicado:** [https://juanselospi.github.io/Digivice.io_B74200_C24549_C35000_C4K199/](https://juanselospi.github.io/Digivice.io_B74200_C24549_C35000_C4K199/)  
-**Validación W3C:** [docs/validacion](docs/validacion/README.md)
+**Validación W3C:** [docs/validacion](docs/validacion/README.md)  
+**Cómo correrlo y jugar:** [9. Servidor y cómo jugar](#9-servidor-y-cómo-jugar)
 
 **Estudiantes:**
 - Jeferson Marín C24549
@@ -135,7 +136,7 @@ Esta entrega es solo HTML. El CSS y el JS vienen en las siguientes.
 ## 8\. JavaScript del juego
 
 Todo el JS está en `js/` y se carga desde `juego.html` como módulo (`<script type="module" src="js/main.js" async>`).
-Por ser módulo, la página no abre con doble clic (`file://`); hay que servirla, por ejemplo con `python3 -m http.server` o Live Server de VS Code.
+Por ser módulo, la página no abre con doble clic (`file://`); hay que servirla con `npm start` (ver la [sección 9](#9-servidor-y-cómo-jugar)).
 Se puede probar con `juego.html?nickname=TuNombre`.
 
 | Archivo | Qué hace |
@@ -167,3 +168,61 @@ Se puede probar con `juego.html?nickname=TuNombre`.
 - Cuando alguien queda eliminado: `vivo = false`, `hp = 0` y `eliminadoEn = tiempoTranscurrido(estado)`, para que la clasificación salga bien.
 - Las constantes nuevas van en `config.js`, en la sección que corresponde.
 - Antes de cada PR: `npm install` (una vez) y `npm run lint:js`, que tiene que pasar sin errores.
+
+## 9\. Servidor y cómo jugar
+
+El multijugador corre en un servidor de Node: Express sirve las páginas y Socket.IO lleva los mensajes de las salas en tiempo real. El servidor es el que manda: corre la partida y les envía el estado a todos los jugadores de la sala. GitHub Pages solo puede mostrar las páginas, no correr el servidor.
+
+### Instalar (una vez)
+
+1. Tener Node 22 o más nuevo (`node -v`; se probó con Node 24). Si el de la distribución es más viejo, se puede instalar con [nvm](https://github.com/nvm-sh/nvm): `nvm install 24`.
+2. En la carpeta del repo:
+
+   ```bash
+   npm install
+   ```
+
+### Correr el servidor
+
+```bash
+npm start
+```
+
+Al arrancar imprime a dónde entrar, por ejemplo:
+
+```text
+Digivice.io en http://localhost:3000
+En la red local: http://192.168.1.20:3000
+```
+
+- Se detiene con `Ctrl+C`.
+- `npm run dev` hace lo mismo, pero se reinicia solo cada vez que se guarda un archivo del servidor.
+- Para usar otro puerto (Linux o macOS): `PORT=4000 npm start`. Si el 3000 está ocupado, el servidor lo dice.
+
+### Jugar
+
+1. Abrir la dirección que imprimió el servidor.
+2. Un jugador crea la sala y les pasa el código de 4 letras a los demás. Queda como anfitrión.
+3. Los demás entran con ese código. Caben 6 por sala, contando los bots.
+4. El anfitrión elige cuántos bots e inicia la partida. Hacen falta al menos 2 jugadores conectados.
+5. Si alguien se desconecta, conserva su lugar y puede volver a entrar. Si el que se fue era el anfitrión, el cargo pasa a otro jugador conectado.
+6. Al terminar, todos vuelven a la sala de espera con los resultados.
+
+### En la red local
+
+- Todas las compus tienen que estar en la misma red. Los demás entran con la dirección **"En la red local"**, no con `localhost` (que en cada compu es ella misma).
+- Si desde otra compu no carga:
+  - El firewall de la compu que corre el servidor tiene que dejar entrar al puerto 3000. En Linux con ufw: `sudo ufw allow 3000/tcp`. En Windows, la primera vez que se corre Node pregunta: hay que permitirlo en redes privadas.
+  - Muchas redes wifi (como las de la universidad) no dejan que las compus se conecten entre sí. Plan B: un hotspot desde un celular, o varias ventanas en la misma compu.
+- Para probar varios jugadores en una sola compu: dos navegadores distintos, o uno normal y otro en incógnito.
+
+### Archivos del servidor
+
+| Archivo | Qué hace |
+| :---- | :---- |
+| `servidor.js` | Arranca Express y Socket.IO e imprime las direcciones. Solo sirve las páginas, `css/`, `js/` y `assets/`: lo demás (`servidor/`, `package.json`, `node_modules/`) da 404. |
+| `servidor/salas.js` | Crear sala, unirse, configurar, iniciar, salir y desconexiones. Es el único que escucha los mensajes de Socket.IO. Los errores vuelven en la respuesta del mensaje (`sala-inexistente`, `sala-llena`, `partida-en-curso`, `no-autorizado`, `jugada-invalida`) y nunca tumban el servidor. |
+| `servidor/partida.js` | El loop de la partida: corre la lógica de `js/` y les manda el estado a todos los de la sala. |
+| `servidor/reconexion.js` | Le devuelve su lugar a quien se reconecta con su token. |
+
+`npm run lint:js` revisa `js/` y también el servidor (`servidor.js` y `servidor/`), con las mismas reglas.
