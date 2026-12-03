@@ -94,7 +94,8 @@ function leerNickname() {
  * Setup del juego: crea el estado, conecta la entrada y arranca el loop.
  */
 function iniciarJuego() {
-  const estado = crearEstadoInicial(leerNickname());
+  const estado = crearEstadoInicial([{ id: 0, nombre: leerNickname() }]);
+  estado.jugadorLocalId = 0;
   const lienzo = /** @type {HTMLCanvasElement} */ (document.getElementById('mapa'));
   const botonEspecial = /** @type {HTMLButtonElement} */ (document.querySelector('.ataque__boton'));
   configurarEntrada(estado, lienzo, botonEspecial);
