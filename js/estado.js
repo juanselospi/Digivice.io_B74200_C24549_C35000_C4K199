@@ -10,11 +10,12 @@ import {
 
 /**
  * Lo que un jugador quiere hacer en este cuadro. La manda su navegador por el
- * socket (teclado o tap) y el servidor la guarda.
+ * socket (teclado, mouse o tap) y el servidor la guarda.
  * @typedef {object} Intencion
  * @property {number} dx Dirección horizontal, de -1 a 1.
  * @property {number} dy Dirección vertical, de -1 a 1.
- * @property {boolean} especial Si quiere lanzar el ataque especial en este cuadro.
+ * @property {{dx: number, dy: number}|null} especial Hacia dónde quiere lanzar el
+ *   ataque especial en este cuadro (mide 1), o null si no lo lanza.
  */
 
 /**
@@ -96,7 +97,7 @@ import {
  * @returns {Intencion} Intención en cero.
  */
 export function crearIntencion() {
-  return { dx: 0, dy: 0, especial: false };
+  return { dx: 0, dy: 0, especial: null };
 }
 
 /**

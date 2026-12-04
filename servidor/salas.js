@@ -311,16 +311,17 @@ function mandarIntencion(io, socket, datos) {
 }
 
 /**
- * Mensaje 'especial': se lo pasa a partida.js.
+ * Mensaje 'especial': se lo pasa a partida.js, que valida hacia donde apunta.
  * @param {Servidor} io Servidor de Socket.IO.
  * @param {Socket} socket Conexión que lo mandó.
+ * @param {object} datos { dx, dy } sin validar.
  * @returns {Respuesta} Lo que diga partida.js.
  */
-function mandarEspecial(io, socket) {
+function mandarEspecial(io, socket, datos) {
   const actual = buscarJugador(socket);
   if (!actual) return fallo('no-autorizado');
   if (actual.sala.fase !== 'jugando') return fallo('jugada-invalida');
-  return aplicarEspecial(actual.sala, actual.jugador.id);
+  return aplicarEspecial(actual.sala, actual.jugador.id, datos);
 }
 
 /**

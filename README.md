@@ -45,7 +45,7 @@ Cuando dos Digimon colisionan, ambos se hacen daño continuamente mientras perma
 
 **5\. Ataque especial**
 
-El jugador puede utilizar un ataque especial a distancia presionando la barra espaciadora, este ataque permite causar daño sin necesidad de entrar en contacto directo con otro jugador, pero utilizarlo consume parte de sus propios puntos de vida, el costo del ataque especial aumenta según la evolución del Digimon, siendo de 4 % en evolución 1, 8 % en evolución 2 y 12 % en evolución 3\. Esta mecánica busca generar una decisión de riesgo y recompensa, ya que permite atacar desde una posición más segura, pero a cambio el jugador sacrifica parte de su propia vida y tamaño.
+El jugador puede utilizar un ataque especial a distancia presionando la barra espaciadora, este ataque permite causar daño sin necesidad de entrar en contacto directo con otro jugador, pero utilizarlo consume parte de sus propios puntos de vida, el costo del ataque especial aumenta según la evolución del Digimon, siendo de 4 % en evolución 1, 8 % en evolución 2 y 12 % en evolución 3\. El ataque sale hacia donde apunta el mouse o, si el Digimon se está moviendo con las flechas o el joystick, hacia donde se mueve, sin apuntado automático. Esta mecánica busca generar una decisión de riesgo y recompensa, ya que permite atacar desde una posición más segura, pero a cambio el jugador sacrifica parte de su propia vida y tamaño.
 
 **6\. Eliminación**
 
@@ -169,7 +169,7 @@ La partida corre **en el servidor**. El navegador solo manda lo que quiere hacer
 | `js/lobby/dibujar.js` | Dibuja la sala de espera: jugadores, cupo y configuración. |
 | `js/lobby/marcadores.js` | Resultados de la última partida y mejores marcadores. |
 | `js/main.js` | `juego.html`: vuelve a la sala con la sesión, recibe cada estado y lo dibuja con `requestAnimationFrame`. |
-| `js/entrada.js` | Flechas/WASD, espacio, tap en el mapa y el botón del especial. Los manda al servidor con `intencion` y `especial`. |
+| `js/entrada.js` | Flechas/WASD, espacio, mouse para apuntar, tap en el mapa y el botón del especial. Los manda al servidor con `intencion` y `especial` (con hacia dónde apunta). |
 | `js/interpolacion.js` | El servidor manda 15 estados por segundo; entre uno y otro dibuja a los Digimon a medio camino para que no se vean a saltos. |
 | `js/vista/mapa.js` | Canvas: zona, cuadrícula, orbes, proyectiles y Digimon según su etapa, con la cámara siguiendo al jugador. |
 | `js/vista/hud.js` | Tu Digimon (puntaje, etapa, aro de evolución, ataque y especial), reloj, cierre de la zona y leaderboard (una fila por jugador). |
@@ -181,7 +181,7 @@ La partida corre **en el servidor**. El navegador solo manda lo que quiere hacer
 - Hay **un solo objeto `estado`** (ver `EstadoJuego` en `estado.js`). Nada de variables globales sueltas con datos de la partida.
 - Los módulos de **lógica** exportan una función `(estado, dt) => void` que solo cambia el estado y nunca toca el DOM. Se agregan en su lugar de `PASOS_LOGICA` en `logica.js`.
 - Los módulos de **vista** exportan una función `crearVista...(elementos)` que recibe los elementos de la página y devuelve el paso `(estado) => void`, que solo lee el estado y dibuja. Se agregan en `crearPasosVista()` de `main.js`.
-- Cada jugador tiene su `intencion` (`dx`, `dy`, `especial`): llega por el socket y la guarda `servidor/partida.js`. El movimiento y el especial leen solo `jugador.intencion`.
+- Cada jugador tiene su `intencion` (`dx`, `dy` y `especial`, que es hacia dónde lo lanza o `null`): llega por el socket y la guarda `servidor/partida.js`. El movimiento y el especial leen solo `jugador.intencion`.
 - Para la realimentación se usa `registrarEvento(estado, 'golpe', jugadorId, otroId)`. El servidor junta los eventos de los ticks que no mandó y el cliente se los pasa una sola vez a las vistas, así `feedback.js` ve cada uno una vez.
 - Los ids nuevos de orbes y proyectiles salen de `nuevoId(estado)`.
 - Cuando alguien queda eliminado: `vivo = false`, `hp = 0` y `eliminadoEn = tiempoTranscurrido(estado)`, para que la clasificación salga bien.
