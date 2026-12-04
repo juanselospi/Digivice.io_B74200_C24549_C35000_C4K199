@@ -10,7 +10,8 @@ Profesora: Mariana Núñez Arguedas
 
 **Sitio publicado:** [https://juanselospi.github.io/Digivice.io_B74200_C24549_C35000_C4K199/](https://juanselospi.github.io/Digivice.io_B74200_C24549_C35000_C4K199/)  
 **Validación W3C:** [docs/validacion](docs/validacion/README.md)  
-**Cómo correrlo y jugar:** [9. Servidor y cómo jugar](#9-servidor-y-cómo-jugar)
+**Cómo correrlo y jugar:** [9. Servidor y cómo jugar](#9-servidor-y-cómo-jugar)  
+**Demo del Arcade Day:** [10. Guion de la demo](#10-guion-de-la-demo)
 
 **Estudiantes:**
 - Jeferson Marín C24549
@@ -246,3 +247,25 @@ En la red local: http://192.168.1.20:3000
 
 `npm run lint:js` revisa `js/` y también el servidor (`servidor.js` y `servidor/`), con las mismas reglas.
 
+## 10\. Guion de la demo
+
+Para el Arcade Day. Dura unos 5 minutos y hacen falta dos jugadores: dos compus, o en una sola compu un navegador normal y otro en incógnito.
+
+### Antes de empezar
+
+1. En la compu del servidor: `npm install` (si no se ha hecho) y `npm start`. Anotar la dirección **"En la red local"**.
+2. Abrir esa dirección en las dos compus. Si desde la otra compu no carga, usar el plan B de la [sección 9](#en-la-red-local): un hotspot desde un celular o dos ventanas en la misma compu.
+
+### Pasos
+
+| # | Quién | Qué hace | Qué se muestra |
+| :---- | :---- | :---- | :---- |
+| 1 | Jugador A | Escribe su nickname y le da al botón de jugar (crear sala). | La sala de espera con el código de 4 letras. A es el anfitrión. |
+| 2 | Jugador B | Escribe su nickname y el código, y le da a "Unirse". | B aparece en la sala de A al instante, sin recargar. |
+| 3 | Jugador A | Cambia la cantidad de bots y le da a "Iniciar partida". | Solo el anfitrión puede configurar e iniciar. Los dos pasan al juego al mismo tiempo. |
+| 4 | Los dos | Se mueven (flechas, WASD o tap), recogen orbes y lanzan el especial (espacio). | Los dos ven la misma partida: es el servidor el que la corre. Leaderboard, reloj y zona cambian en vivo. |
+| 5 | Jugador B | Recarga la página (o apaga el wifi unos segundos). | Mientras no está, su Digimon se queda quieto. Al volver sigue en la misma partida, con su puntaje. |
+| 6 | Los dos | Juegan hasta el final. La partida dura 5 minutos, o termina antes si queda uno solo. | Modal de victoria o de derrota con la tabla de la partida. |
+| 7 | Los dos | Le dan a "Continuar". | Vuelven a la sala de espera, con los resultados de la partida y los mejores marcadores. A sigue siendo el anfitrión. |
+
+Al final se deja la sala abierta y se pasa el código para que la clase juegue (caben 6 por sala, contando los bots).
