@@ -792,13 +792,41 @@ body {
     overflow: hidden;
   }
 
+  /* opaco: en celular el HUD tapa mas mapa y con el 90% los orbes de atras
+     se veian como puntos metidos en los paneles */
   .hud {
     padding: var(--espacio-1) var(--espacio-2);
+    background: var(--color-fondo);
   }
 
   .digimon__puntaje,
   .tiempo__reloj {
     font-size: var(--titulo-2);
+  }
+
+  /* en el aro chico no cabian tres lineas y "18/20 Vaccine" se montaba en el
+     borde. adentro quedan la etapa y el puntaje, la evolucion pasa abajo en lugar
+     de la pastilla del tipo (que ya decia lo mismo) y "Puntaje / HP" queda solo
+     para lectores de pantalla */
+  .digimon__evolucion {
+    grid-area: 5 / 3 / 6 / 5;
+    align-self: center;
+    width: auto;
+    margin-top: var(--espacio-1);
+    text-align: start;
+  }
+
+  .digimon__tipo {
+    display: none;
+  }
+
+  .digimon__etiqueta {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   /* el ataque y el costo del especial ya salen en el boton */
@@ -835,7 +863,7 @@ body {
   }
 
   .partida {
-    --anillo: 4.5rem;
+    --anillo: 5rem;
     --ataque: 4rem;
 
     grid-template:
@@ -863,10 +891,13 @@ body {
     width: 1.25rem;
   }
 
-  /* el tipo ya sale en el aro ("0/20 Vaccine") y el nombre en el mapa */
-  .digimon__etiqueta,
-  .digimon__nombre,
-  .digimon__tipo {
+  /* el nombre ya sale en el mapa, asi la evolucion usa toda la fila */
+  .digimon__nombre {
     display: none;
+  }
+
+  .digimon__evolucion {
+    grid-column: 1 / -1;
+    text-align: center;
   }
 }
