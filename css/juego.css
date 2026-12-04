@@ -29,6 +29,13 @@
   min-height: 38rem;
   max-width: none;
   padding: var(--espacio-2);
+
+  /* en celular, dejar el dedo apretado no selecciona texto ni abre el menu.
+     safari todavia necesita los prefijos */
+  -webkit-touch-callout: none;
+  /* stylelint-disable-next-line property-no-vendor-prefix */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 
@@ -723,6 +730,12 @@
   }
 }
 
+
+/* toque en celular: sin zoom con doble toque (pasaba al apretar el especial
+   varias veces seguidas). lo de no seleccionar texto esta en .partida */
+body {
+  touch-action: manipulation;
+}
 
 /* celular, de pie o acostado
    la partida ocupa justo la pantalla, sin scroll: se esconde el pie y el HUD
