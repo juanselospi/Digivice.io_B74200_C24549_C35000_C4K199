@@ -1,5 +1,6 @@
 // entrada del jugador local: flechas/WASD, barra espaciadora, joystick en celular y mouse.
 // el cliente no mueve a nadie: le manda al servidor la direccion ('intencion') y el especial.
+// el especial sale hacia donde se mueve con flechas o joystick, y si esta quieto hacia el mouse.
 
 import { TICKS_POR_SEGUNDO } from './config.js';
 import { arrastrarJoystick, crearJoystick, esconderJoystick, mostrarJoystick } from './joystick.js';
@@ -14,7 +15,7 @@ const DIRECCION_TECLA = {
   ArrowRight: [1, 0], KeyD: [1, 0],
 };
 
-/** Distancia mínima en px del centro del mapa para que el mouse mueva. */
+/** Distancia mínima en px del centro del mapa para que el mouse mueva o apunte. */
 const ZONA_MUERTA_MOUSE = 10;
 
 /** Milisegundos mínimos entre dos 'intencion', así arrastrar el dedo no llena el socket. */
@@ -28,6 +29,8 @@ const ESPERA_ENVIO = 1000 / TICKS_POR_SEGUNDO;
  * @property {string} enviada Última dirección mandada, como texto para comparar.
  * @property {number} ultimoEnvio performance.now() del último envío.
  * @property {number|null} pendiente Timeout del envío que espera su turno.
+ * @property {{dx: number, dy: number}|null} mira Hacia dónde apunta el mouse, null si no se ha movido.
+ * @property {{dx: number, dy: number}|null} ultimaDireccion Última dirección en la que se movió.
  */
 
 /**
@@ -42,15 +45,30 @@ function normalizar(dx, dy) {
 }
 
 /**
+ * Direccion con 3 decimales, para no mandar numeros tan largos por el socket.
+ * @param {{dx: number, dy: number}} direccion Direccion a mandar.
+ * @returns {{dx: number, dy: number}} Direccion redondeada.
+ */
+function redondear(direccion) {
+  return { dx: Math.round(direccion.dx * 1000) / 1000, dy: Math.round(direccion.dy * 1000) / 1000 };
+}
+
+/**
+ * Si el vector no es cero.
+ * @param {{dx: number, dy: number}} direccion Vector a revisar.
+ * @returns {boolean} Si apunta a algun lado.
+ */
+function apunta(direccion) {
+  return direccion.dx !== 0 || direccion.dy !== 0;
+}
+
+/**
  * Manda la dirección al servidor si cambió desde el último envío.
  * @param {Control} control Estado de la entrada.
  * @param {boolean} [siempre] Mandarla aunque sea la misma (al reconectar).
  */
 function enviarDireccion(control, siempre = false) {
-  const datos = {
-    dx: Math.round(control.direccion.dx * 1000) / 1000,
-    dy: Math.round(control.direccion.dy * 1000) / 1000,
-  };
+  const datos = redondear(control.direccion);
   const texto = `${datos.dx},${datos.dy}`;
   if (!siempre && texto === control.enviada) return;
   control.socket.emit('intencion', datos);
@@ -65,6 +83,7 @@ function enviarDireccion(control, siempre = false) {
  */
 function cambiarDireccion(control, direccion) {
   Object.assign(control.direccion, direccion);
+  if (apunta(direccion)) control.ultimaDireccion = { ...direccion };
   if (control.pendiente !== null) return;
   const espera = Math.max(0, control.ultimoEnvio + ESPERA_ENVIO - performance.now());
   control.pendiente = setTimeout(() => {
@@ -74,11 +93,24 @@ function cambiarDireccion(control, direccion) {
 }
 
 /**
- * Pide el ataque especial. El servidor lo apaga después de usarlo.
+ * Hacia donde sale el especial: hacia donde se mueve con flechas o joystick, y si
+ * esta quieto hacia el mouse. Sin mouse (movil), hacia donde se movio por ultima vez.
+ * @param {Control} control Estado de la entrada.
+ * @returns {{dx: number, dy: number}|null} Direccion, o null si no ha apuntado a ningun lado.
+ */
+function direccionEspecial(control) {
+  if (apunta(control.direccion)) return control.direccion;
+  return control.mira ?? control.ultimaDireccion;
+}
+
+/**
+ * Pide el ataque especial hacia donde apunta el jugador. No hay autolock: si
+ * todavia no apunta a ningun lado, no sale. El servidor lo apaga después de usarlo.
  * @param {Control} control Estado de la entrada.
  */
 function lanzarEspecial(control) {
-  control.socket.emit('especial', {});
+  const direccion = direccionEspecial(control);
+  if (direccion) control.socket.emit('especial', redondear(direccion));
 }
 
 /**
@@ -204,6 +236,20 @@ function bloquearPellizco() {
 }
 
 /**
+ * Escucha el mouse en toda la ventana (aunque pase por encima del HUD) para saber
+ * hacia donde apunta desde el jugador, que siempre esta en el centro del mapa.
+ * @param {Control} control Estado de la entrada.
+ * @param {HTMLCanvasElement} lienzo Canvas del mapa.
+ */
+function escucharMira(control, lienzo) {
+  window.addEventListener('pointermove', (evento) => {
+    if (evento.pointerType !== 'mouse') return;
+    const mira = direccionMouse(lienzo, evento);
+    if (apunta(mira)) control.mira = mira;
+  });
+}
+
+/**
  * Conecta los controles del jugador local con el servidor.
  * @param {Socket} socket Conexión con el servidor.
  * @param {HTMLCanvasElement} lienzo Canvas del mapa.
@@ -214,9 +260,13 @@ function bloquearPellizco() {
  */
 export function configurarEntrada(socket, lienzo, botonEspecial, dibujoJoystick) {
   /** @type {Control} */
-  const control = { socket, direccion: { dx: 0, dy: 0 }, enviada: '0,0', ultimoEnvio: 0, pendiente: null };
+  const control = {
+    socket, direccion: { dx: 0, dy: 0 }, enviada: '0,0', ultimoEnvio: 0, pendiente: null,
+    mira: null, ultimaDireccion: null,
+  };
   escucharTeclado(control);
   escucharPuntero(control, lienzo, crearJoystick(dibujoJoystick));
+  escucharMira(control, lienzo);
   escucharBotonEspecial(control, botonEspecial);
   bloquearPellizco();
   return () => enviarDireccion(control, true);

@@ -26,6 +26,8 @@ import { crearVistaFeedback } from './vista/feedback.js';
  * @property {EstadoJuego|null} desde Lo que se veía cuando llegó el último estado.
  * @property {EstadoJuego|null} dibujado Lo que se dibujó en el último cuadro.
  * @property {number} llegada performance.now() de cuando llegó el último estado.
+ * @property {number} cuadro performance.now() del último cuadro que se dibujó.
+ * @property {number} inicio El cuadro que se veía cuando llegó el último estado.
  * @property {Evento[]} eventos Eventos que llegaron y todavía no se dibujaron.
  */
 
@@ -63,6 +65,7 @@ function avisar(texto) {
 function recibirEstado(cliente, paquete) {
   if (!cliente.recibido) avisar('');
   cliente.desde = cliente.dibujado;
+  cliente.inicio = cliente.cuadro;
   cliente.recibido = desempaquetarEstado(cliente.recibido, paquete);
   cliente.recibido.jugadorLocalId = cliente.jugadorId;
   cliente.llegada = performance.now();
@@ -78,10 +81,11 @@ function recibirEstado(cliente, paquete) {
  */
 function dibujarCuadro(cliente, pasosVista, ahora) {
   if (!cliente.recibido) return;
-  const avance = avanceDesde(cliente.llegada, ahora);
+  const avance = avanceDesde(cliente.inicio, cliente.llegada, ahora);
   const estado = { ...interpolarEstado(cliente.desde, cliente.recibido, avance), eventos: cliente.eventos };
   cliente.eventos = [];
   cliente.dibujado = estado;
+  cliente.cuadro = ahora;
   for (const dibujar of pasosVista) dibujar(estado);
 }
 
@@ -162,7 +166,9 @@ function iniciarJuego() {
   }
   document.getElementById('sala-codigo').textContent = `Sala ${sesion.codigo}`;
   /** @type {Cliente} */
-  const cliente = { jugadorId: sesion.jugadorId, recibido: null, desde: null, dibujado: null, llegada: 0, eventos: [] };
+  const cliente = {
+    jugadorId: sesion.jugadorId, recibido: null, desde: null, dibujado: null, llegada: 0, cuadro: 0, inicio: 0, eventos: [],
+  };
   const lienzo = /** @type {HTMLCanvasElement} */ (document.getElementById('mapa'));
   const botonEspecial = /** @type {HTMLButtonElement} */ (document.querySelector('.ataque__boton'));
   const socket = conectar();

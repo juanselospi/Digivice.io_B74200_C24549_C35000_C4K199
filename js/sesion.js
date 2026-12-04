@@ -30,7 +30,6 @@
  * @typedef {object} Resultado
  * @property {number} id
  * @property {string} nombre
- * @property {boolean} esBot
  * @property {number} hp
  * @property {number} puntajeMaximo
  * @property {1|2|3} etapa
@@ -165,7 +164,7 @@ export function leerMarcadores() {
  * @returns {Marcador|null} Su marcador, o null si no jugo esa partida.
  */
 function marcadorDe(resultados, jugadorId) {
-  const puesto = resultados.findIndex((fila) => fila.id === jugadorId && !fila.esBot);
+  const puesto = resultados.findIndex((fila) => fila.id === jugadorId);
   if (puesto === -1) return null;
   const fila = resultados[puesto];
   return {

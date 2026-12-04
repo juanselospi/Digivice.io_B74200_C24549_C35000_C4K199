@@ -20,7 +20,6 @@ import { clasificacion } from '../js/partida.js';
  * @typedef {object} Resultado
  * @property {number} id
  * @property {string} nombre
- * @property {boolean} esBot
  * @property {number} hp
  * @property {number} puntajeMaximo
  * @property {1|2|3} etapa
@@ -36,14 +35,14 @@ const OK = { ok: true };
 const JUGADA_INVALIDA = { ok: false, error: 'jugada-invalida' };
 
 /**
- * Busca a la persona en la partida que está corriendo.
+ * Busca al jugador en la partida que está corriendo.
  * @param {Sala} sala Sala del jugador.
  * @param {number} jugadorId Id que le dio la sala.
  * @returns {Jugador|undefined} El jugador, o undefined si no hay partida o no está.
  */
-function buscarHumano(sala, jugadorId) {
+function buscarEnPartida(sala, jugadorId) {
   if (sala.fase !== 'jugando') return undefined;
-  return sala.estado?.jugadores.find((jugador) => jugador.id === jugadorId && !jugador.esBot);
+  return sala.estado?.jugadores.find((jugador) => jugador.id === jugadorId);
 }
 
 /**
@@ -63,7 +62,7 @@ function esDireccion(valor) {
  * @returns {Respuesta} { ok: true } o jugada-invalida.
  */
 export function aplicarIntencion(sala, jugadorId, datos) {
-  const jugador = buscarHumano(sala, jugadorId);
+  const jugador = buscarEnPartida(sala, jugadorId);
   const { dx, dy } = /** @type {{dx?: unknown, dy?: unknown}} */ (datos ?? {});
   if (!jugador || !esDireccion(dx) || !esDireccion(dy)) return JUGADA_INVALIDA;
   const largo = Math.max(1, Math.hypot(dx, dy));
@@ -72,15 +71,20 @@ export function aplicarIntencion(sala, jugadorId, datos) {
 }
 
 /**
- * Prende el especial del jugador para el siguiente tick.
+ * Valida { dx, dy } (hacia donde apunta) y prende el especial para el siguiente tick.
+ * La direccion se deja midiendo 1. Sin direccion no sale: no hay autolock.
  * @param {Sala} sala Sala del jugador.
  * @param {number} jugadorId Id del jugador.
+ * @param {unknown} datos Lo que mandó el cliente.
  * @returns {Respuesta} { ok: true } o jugada-invalida.
  */
-export function aplicarEspecial(sala, jugadorId) {
-  const jugador = buscarHumano(sala, jugadorId);
-  if (!jugador) return JUGADA_INVALIDA;
-  jugador.intencion.especial = true;
+export function aplicarEspecial(sala, jugadorId, datos) {
+  const jugador = buscarEnPartida(sala, jugadorId);
+  const { dx, dy } = /** @type {{dx?: unknown, dy?: unknown}} */ (datos ?? {});
+  if (!jugador || !esDireccion(dx) || !esDireccion(dy)) return JUGADA_INVALIDA;
+  const largo = Math.hypot(dx, dy);
+  if (largo === 0) return JUGADA_INVALIDA;
+  jugador.intencion.especial = { dx: dx / largo, dy: dy / largo };
   return OK;
 }
 
@@ -91,19 +95,16 @@ export function aplicarEspecial(sala, jugadorId) {
 function frenarDesconectados(sala) {
   const conectados = new Set(sala.jugadores.filter((uno) => uno.conectado).map((uno) => uno.id));
   for (const jugador of sala.estado.jugadores) {
-    if (!jugador.esBot && !conectados.has(jugador.id)) Object.assign(jugador.intencion, crearIntencion());
+    if (!conectados.has(jugador.id)) Object.assign(jugador.intencion, crearIntencion());
   }
 }
 
 /**
- * Apaga el especial de las personas para que cada mensaje lance uno solo.
- * Los bots deciden de nuevo cada tick.
+ * Apaga el especial de todos para que cada mensaje lance uno solo.
  * @param {EstadoJuego} estado Estado de la partida.
  */
 function apagarEspeciales(estado) {
-  for (const jugador of estado.jugadores) {
-    if (!jugador.esBot) jugador.intencion.especial = false;
-  }
+  for (const jugador of estado.jugadores) jugador.intencion.especial = null;
 }
 
 /**
@@ -114,7 +115,6 @@ function calcularResultados(estado) {
   return clasificacion(estado).map((jugador) => ({
     id: jugador.id,
     nombre: jugador.nombre,
-    esBot: jugador.esBot,
     hp: Math.round(jugador.hp),
     puntajeMaximo: Math.round(jugador.puntajeMaximo),
     etapa: jugador.etapa,
@@ -199,15 +199,15 @@ function crearTickSeguro(sala, emitir, alTerminar) {
 }
 
 /**
- * Crea sala.estado con todos los de la sala (los desconectados entran quietos) y los
- * bots de la config, pone la fase en 'jugando' y arranca el intervalo.
+ * Crea sala.estado con todos los de la sala (los desconectados entran quietos),
+ * pone la fase en 'jugando' y arranca el intervalo.
  * @param {Sala} sala Sala que empieza a jugar.
  * @param {Emitir} emitir Le manda un mensaje a toda la sala.
  * @param {() => void} alTerminar Se llama cuando la sala ya volvió a 'espera'.
  */
 export function iniciarPartida(sala, emitir, alTerminar) {
   const personas = sala.jugadores.map(({ id, nombre }) => ({ id, nombre }));
-  sala.estado = crearEstadoInicial(personas, sala.config.bots);
+  sala.estado = crearEstadoInicial(personas);
   sala.fase = 'jugando';
   sala.intervalo = setInterval(crearTickSeguro(sala, emitir, alTerminar), 1000 / TICKS_POR_SEGUNDO);
 }

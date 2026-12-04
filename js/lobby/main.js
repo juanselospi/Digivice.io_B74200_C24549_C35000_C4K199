@@ -3,7 +3,7 @@
 // cuando el anfitrion inicia, todos pasan a juego.html, que reconecta con la misma sesion.
 
 import { conectar, mantenerSesion, pedir } from '../conexion.js';
-import { borrarSesion, guardarNombre, leerMarcadores, leerSesion, registrarResultados } from '../sesion.js';
+import { borrarSesion, leerMarcadores, leerSesion, registrarResultados } from '../sesion.js';
 import { avisar, dibujarSala, elemento } from './dibujar.js';
 import { dibujarMarcadores, dibujarResultados } from './marcadores.js';
 
@@ -15,14 +15,13 @@ const ESPERA_AL_INICIO = 2500;
 
 /** Que decirle al jugador por cada error del servidor, segun lo que intento hacer. */
 const ERRORES = {
-  configurar: { 'no-autorizado': 'Solo el anfitrión puede cambiar los bots.', 'jugada-invalida': 'Esa cantidad de bots no cabe en la sala.' },
   iniciar: { 'no-autorizado': 'Solo el anfitrión puede iniciar.', 'jugada-invalida': 'Hacen falta al menos 2 jugadores conectados para iniciar.' },
   general: { 'sin-respuesta': 'El servidor no respondió. Revisa la conexión e intenta otra vez.' },
 };
 
 /**
  * Texto para un error del servidor.
- * @param {'configurar'|'iniciar'} accion Lo que se intento.
+ * @param {'iniciar'} accion Lo que se intento.
  * @param {string} error Codigo del error.
  * @returns {string} Mensaje para el jugador.
  */
@@ -51,8 +50,6 @@ function recibirSala(lobby, datos) {
   dibujarSala(lobby);
   dibujarResultados(datos.resultados, lobby.jugadorId);
   dibujarMarcadores(registrarResultados(datos.resultados, lobby.jugadorId));
-  const yo = datos.jugadores.find((jugador) => jugador.id === lobby.jugadorId);
-  if (yo) guardarNombre(yo.nombre);
 }
 
 /**
@@ -69,7 +66,7 @@ function perderSesion(error) {
 /**
  * Manda un mensaje del anfitrion y muestra el error si el servidor lo rechaza.
  * @param {import('socket.io-client').Socket} socket Conexion abierta.
- * @param {'configurar'|'iniciar'} accion Mensaje a mandar.
+ * @param {'iniciar'} accion Mensaje a mandar.
  * @param {object} [datos] Datos del mensaje.
  */
 async function pedirComoAnfitrion(socket, accion, datos) {
@@ -78,12 +75,10 @@ async function pedirComoAnfitrion(socket, accion, datos) {
 }
 
 /**
- * Conecta el formulario del anfitrion: cambiar los bots e iniciar.
+ * Conecta el boton de iniciar del anfitrion.
  * @param {import('socket.io-client').Socket} socket Conexion abierta.
  */
-function escucharConfig(socket) {
-  const campo = /** @type {HTMLInputElement} */ (elemento('bots'));
-  campo.addEventListener('change', () => pedirComoAnfitrion(socket, 'configurar', { bots: campo.valueAsNumber }));
+function escucharIniciar(socket) {
   elemento('config').addEventListener('submit', (evento) => {
     evento.preventDefault();
     pedirComoAnfitrion(socket, 'iniciar');
@@ -133,7 +128,7 @@ function iniciarLobby() {
   dibujarMarcadores(leerMarcadores());
   const socket = conectar();
   escucharServidor(socket, lobby);
-  escucharConfig(socket);
+  escucharIniciar(socket);
   escucharSalir(socket);
 }
 
