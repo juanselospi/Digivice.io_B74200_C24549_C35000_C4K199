@@ -46,11 +46,16 @@
    desaparece apenas se empieza a escribir. */
 .inicio__fila {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--espacio-1) var(--espacio-2);
   width: min(24rem, 100%);
   margin: 0;
   text-align: start;
+}
+
+/* sin esto el campo no se achica y en celular empuja el boton afuera */
+.inicio__fila input {
+  min-width: 0;
 }
 
 .inicio__fila label {
