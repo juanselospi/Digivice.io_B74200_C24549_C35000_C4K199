@@ -737,6 +737,36 @@ body {
   touch-action: manipulation;
 }
 
+/* joystick (js/joystick.js): sale donde se apoya el dedo sobre el mapa.
+   mide el doble del radio que usa el JS (56px). la palanca llega hasta el borde
+   de la base y la mitad queda afuera, por eso el overflow visible */
+.joystick {
+  position: absolute;
+  z-index: 1;
+  width: 7rem;
+  aspect-ratio: 1;
+  overflow: visible;
+  pointer-events: none;
+  translate: -50% -50%;
+}
+
+/* el hidden de html no aplica solo a un svg en todos los navegadores */
+.joystick[hidden] {
+  display: none;
+}
+
+.joystick__base {
+  fill: var(--color-modal);
+  stroke: var(--color-texto-suave);
+  stroke-width: 2;
+}
+
+.joystick__palanca {
+  fill: var(--color-texto);
+  opacity: 0.7;
+}
+
+
 /* celular, de pie o acostado
    la partida ocupa justo la pantalla, sin scroll: se esconde el pie y el HUD
    se achica para que quede mapa donde jugar. va al final para ganarle al

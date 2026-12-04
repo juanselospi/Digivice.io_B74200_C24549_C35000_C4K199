@@ -166,7 +166,8 @@ function iniciarJuego() {
   const lienzo = /** @type {HTMLCanvasElement} */ (document.getElementById('mapa'));
   const botonEspecial = /** @type {HTMLButtonElement} */ (document.querySelector('.ataque__boton'));
   const socket = conectar();
-  const reenviarEntrada = configurarEntrada(socket, lienzo, botonEspecial);
+  const joystick = /** @type {SVGSVGElement} */ (/** @type {unknown} */ (document.getElementById('joystick')));
+  const reenviarEntrada = configurarEntrada(socket, lienzo, botonEspecial, joystick);
   escucharServidor(socket, cliente, reenviarEntrada);
   escucharSalir(socket);
   iniciarDibujo(cliente, crearPasosVista(lienzo));

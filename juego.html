@@ -84,6 +84,12 @@
       <canvas class="mapa__lienzo" id="mapa" width="1280" height="800">
         <p>Aquí va el mapa de la partida, con la zona segura, los orbes y los Digimon de cada jugador.</p>
       </canvas>
+      <!-- joystick de celular: sale donde se apoya el dedo sobre el mapa (js/joystick.js).
+           es solo dibujo, el lector de pantalla no lo necesita -->
+      <svg class="joystick" id="joystick" viewBox="0 0 100 100" aria-hidden="true" hidden>
+        <circle class="joystick__base" cx="50" cy="50" r="48"/>
+        <circle class="joystick__palanca" cx="50" cy="50" r="22"/>
+      </svg>
       <figcaption class="hud leyenda">
         <p class="solo-lectores">Cada color de orbe es un tipo de data:</p>
         <dl class="leyenda__lista">
