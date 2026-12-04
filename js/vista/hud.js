@@ -163,12 +163,13 @@ function actualizarFila(fila, jugador, esLocal) {
 }
 
 /**
- * Leaderboard ordenado por puesto y el contador de vivos.
+ * Leaderboard ordenado por puesto y el contador de vivos. Hay una fila por jugador.
  * @param {ElementosHud} elementos Elementos del HUD.
  * @param {EstadoJuego} estado Estado de la partida.
  */
 function actualizarLeaderboard(elementos, estado) {
   const filas = elementos.lista.children;
+  if (filas.length !== estado.jugadores.length) prepararLista(elementos.lista, estado.jugadores.length);
   clasificacion(estado).forEach((jugador, puesto) => {
     const fila = /** @type {HTMLLIElement} */ (filas[puesto]);
     actualizarFila(fila, jugador, jugador.id === estado.jugadorLocalId);
@@ -236,12 +237,12 @@ function dibujarHud(elementos, estado) {
 }
 
 /**
- * Busca los elementos del HUD, prepara el leaderboard y devuelve el paso de vista.
+ * Busca los elementos del HUD y devuelve el paso de vista. El leaderboard se arma
+ * con el primer estado, porque hasta ahí no se sabe cuántos jugadores hay.
  * @param {Document} documento Página del juego.
  * @returns {(estado: EstadoJuego) => void} Paso de vista que actualiza el HUD.
  */
 export function crearVistaHud(documento) {
   const elementos = buscarElementos(documento);
-  prepararLista(elementos.lista, CANTIDAD_JUGADORES);
   return (estado) => dibujarHud(elementos, estado);
 }
