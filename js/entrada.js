@@ -177,6 +177,33 @@ function escucharPuntero(control, lienzo, joystick) {
 }
 
 /**
+ * Botón del especial. Se lanza al apoyar el dedo (no al soltarlo), así responde
+ * al toque y se puede cancelar el touchend, que es lo que safari usa para hacer
+ * zoom cuando se toca dos veces seguidas.
+ * @param {Control} control Estado de la entrada.
+ * @param {HTMLButtonElement} boton Botón del especial.
+ */
+function escucharBotonEspecial(control, boton) {
+  boton.addEventListener('pointerdown', (evento) => {
+    evento.preventDefault();
+    lanzarEspecial(control);
+  });
+  // con enter sobre el botón solo llega el click (detail 0), sin pointerdown
+  boton.addEventListener('click', (evento) => {
+    if (evento.detail === 0) lanzarEspecial(control);
+  });
+  boton.addEventListener('touchend', (evento) => evento.preventDefault());
+}
+
+/**
+ * Safari en iphone ignora user-scalable y hace zoom al pellizcar, por ejemplo con
+ * un dedo en el joystick y otro en el especial. Su evento propio lo deja cancelar.
+ */
+function bloquearPellizco() {
+  document.addEventListener('gesturestart', (evento) => evento.preventDefault());
+}
+
+/**
  * Conecta los controles del jugador local con el servidor.
  * @param {Socket} socket Conexión con el servidor.
  * @param {HTMLCanvasElement} lienzo Canvas del mapa.
@@ -190,6 +217,7 @@ export function configurarEntrada(socket, lienzo, botonEspecial, dibujoJoystick)
   const control = { socket, direccion: { dx: 0, dy: 0 }, enviada: '0,0', ultimoEnvio: 0, pendiente: null };
   escucharTeclado(control);
   escucharPuntero(control, lienzo, crearJoystick(dibujoJoystick));
-  botonEspecial.addEventListener('click', () => lanzarEspecial(control));
+  escucharBotonEspecial(control, botonEspecial);
+  bloquearPellizco();
   return () => enviarDireccion(control, true);
 }

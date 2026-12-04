@@ -74,6 +74,10 @@
   font-family: var(--fuente-titulo);
   border-radius: var(--radio);
   background: var(--color-modal);
+
+  /* ni doble toque ni pellizco: con un dedo en el joystick y otro en el
+     especial, safari lo tomaba como pellizcar para hacer zoom */
+  touch-action: none;
 }
 
 .hud:not(:has(button)) {
@@ -376,6 +380,9 @@
   border-radius: 50%;
   background: var(--color-fondo);
   transition: transform var(--transicion);
+
+  /* igual que en .hud: sin zoom al tocarlo varias veces seguidas */
+  touch-action: none;
 }
 
 .ataque__boton::before {
