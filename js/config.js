@@ -15,10 +15,8 @@
 // ---- partida ----
 /** Duración de la partida en segundos. */
 export const DURACION_PARTIDA = 300;
-/** Máximo de jugadores por partida, contando personas y bots. */
+/** Máximo de jugadores por partida (y por sala). */
 export const CANTIDAD_JUGADORES = 6;
-/** Nombres de los bots, sacados del diseño. */
-export const NOMBRES_BOTS = ['Rival_02', 'Tamer77', 'xX_Koji', 'Mimi_ai', 'Taichi'];
 /** Nombre del jugador local si no viene en la URL. */
 export const NOMBRE_POR_DEFECTO = 'Jugador';
 /** El dt máximo por cuadro, para que no se salte todo al volver a la pestaña. */
@@ -75,18 +73,6 @@ export const FACTOR_RADIO = 2;
 export const VELOCIDAD = 250;
 /** Radio maximo de un jugador, para que nunca sea mas grande que el mapa. */
 export const RADIO_MAXIMO = 300;
-
-// ---- bots ----
-/** Distancia a la que un bot ve a los rivales. */
-export const VISION_BOT = 600;
-/** Veces por segundo (en promedio) que un bot tira el especial si tiene a alguien cerca. */
-export const PROBABILIDAD_ESPECIAL_BOT = 0.5;
-/** Los orbes de su tipo los ve a esta fraccion de la distancia real. */
-export const PESO_ORBE_PROPIO = 0.5;
-/** Que tan adentro del borde de la zona se quiere mantener un bot. */
-export const MARGEN_ZONA_BOT = 100;
-/** Cuantas veces mas hp tiene que tener alguien para que el bot lo vea mas fuerte. */
-export const VENTAJA_HP_BOT = 1.2;
 
 // ---- combate, especial y zona ----
 // el ataque de ETAPAS (8/12/16 %) se cobra cada segundo de contacto sobre el puntaje
