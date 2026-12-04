@@ -135,35 +135,54 @@ Esta entrega es solo HTML. El CSS y el JS vienen en las siguientes.
 
 ## 8\. JavaScript del juego
 
-Todo el JS está en `js/` y se carga desde `juego.html` como módulo (`<script type="module" src="js/main.js" async>`).
-Por ser módulo, la página no abre con doble clic (`file://`); hay que servirla con `npm start` (ver la [sección 9](#9-servidor-y-cómo-jugar)).
-Se puede probar con `juego.html?nickname=TuNombre`.
+Todo el JS está en `js/` y se carga como módulo, así que la página no abre con doble clic (`file://`); hay que servirla con `npm start` (ver la [sección 9](#9-servidor-y-cómo-jugar)).
+
+La partida corre **en el servidor**. El navegador solo manda lo que quiere hacer el jugador (hacia dónde se mueve y el especial) y dibuja el estado que le llega. Los archivos de lógica no tocan el DOM, por eso el servidor (`servidor/partida.js`) los importa tal cual.
+
+### Lógica (la corre el servidor)
 
 | Archivo | Qué hace |
 | :---- | :---- |
-| `js/config.js` | Constantes de las reglas (etapas 8/12/16 % y 4/8/12 %, duración, mapa, zona). |
-| `js/estado.js` | `crearEstadoInicial()`, los `@typedef` de todos los tipos y ayudas (`registrarEvento`, `jugadorLocal`, `nuevoId`). |
-| `js/entrada.js` | Flechas/WASD, espacio, tap en el mapa y el botón del especial. Se guarda en `estado.entrada`. |
+| `js/config.js` | Constantes de las reglas (etapas 8/12/16 % y 4/8/12 %, duración, mapa, zona, envíos por segundo). |
+| `js/estado.js` | `crearEstadoInicial(humanos, bots)`, los `@typedef` de todos los tipos y ayudas (`registrarEvento`, `jugadorLocal`, `nuevoId`). |
+| `js/logica.js` | `PASOS_LOGICA`: la lista de pasos que corre el servidor en cada tick, en orden. |
 | `js/partida.js` | Reloj, fin de partida (tiempo agotado o un solo vivo), ganador y `clasificacion()` para las tablas. |
-| `js/main.js` | Setup con `addEventListener` y el loop con `requestAnimationFrame`. |
-| `js/geometria.js` | Distancias, direcciones y puntos al azar dentro de un circulo. |
-| `js/progreso.js` | `radioJugador()` (tamaño segun el hp), puntaje y barra de evolucion. |
+| `js/geometria.js` | Distancias, direcciones y puntos al azar dentro de un círculo. |
+| `js/progreso.js` | `radioJugador()` (tamaño según el hp), puntaje y barra de evolución. |
 | `js/orbes.js` | Orbes que salen dentro de la zona segura y se recogen al tocarlos. |
-| `js/movimiento.js` | Mueve a cada jugador segun su `intencion` sin salirse del mapa. |
+| `js/movimiento.js` | Mueve a cada jugador según su `intencion` sin salirse del mapa. |
 | `js/bots.js` | IA de los bots: vuelven a la zona, huyen, persiguen o van por orbes. |
+| `js/zona.js` | La zona segura se cierra por escalones y hace daño a quien quede afuera. |
+| `js/combate.js` | Daño por contacto entre dos Digimon, según la etapa del que pega. |
+| `js/especial.js` | Ataque especial: cobra el HP, crea el proyectil, lo mueve y aplica el impacto. |
+| `js/eliminacion.js` | Todo el daño pasa por `aplicarDano`: eliminaciones, contador del atacante y eventos. |
+| `js/paquete.js` | Lo que viaja por el socket: el servidor empaqueta el estado (redondeado y con solo los orbes que cambiaron) y el cliente lo vuelve a armar. |
+
+### Cliente (corre en el navegador)
+
+| Archivo | Qué hace |
+| :---- | :---- |
+| `js/inicio.js` | `index.html`: crear sala o unirse con código, con los errores del servidor. |
+| `js/conexion.js` | Abre el socket, manda mensajes esperando la respuesta y reconecta después de cada corte. |
+| `js/sesion.js` | La sesión de la sala en `sessionStorage` (una por pestaña) y el nombre y los mejores marcadores en `localStorage`. |
+| `js/lobby/main.js` | `lobby.html`: redibuja la sala con cada mensaje `sala`, configurar e iniciar (anfitrión) y salir. |
+| `js/lobby/dibujar.js` | Dibuja la sala de espera: jugadores, cupo y configuración. |
+| `js/lobby/marcadores.js` | Resultados de la última partida y mejores marcadores. |
+| `js/main.js` | `juego.html`: vuelve a la sala con la sesión, recibe cada estado y lo dibuja con `requestAnimationFrame`. |
+| `js/entrada.js` | Flechas/WASD, espacio, tap en el mapa y el botón del especial. Los manda al servidor con `intencion` y `especial`. |
+| `js/interpolacion.js` | El servidor manda 15 estados por segundo; entre uno y otro dibuja a los Digimon a medio camino para que no se vean a saltos. |
 | `js/vista/mapa.js` | Canvas: zona, cuadrícula, orbes, proyectiles y Digimon según su etapa, con la cámara siguiendo al jugador. |
-| `js/vista/hud.js` | Tu Digimon (puntaje, etapa, aro de evolución, ataque y especial), reloj, cierre de la zona y leaderboard. |
-| `js/vista/fin.js` | Llena y abre con `showModal()` el modal de derrota (apenas te eliminan) o de victoria (al terminar). |
+| `js/vista/hud.js` | Tu Digimon (puntaje, etapa, aro de evolución, ataque y especial), reloj, cierre de la zona y leaderboard (una fila por jugador). |
+| `js/vista/fin.js` | Modal de derrota (apenas te eliminan) o de victoria (al terminar). "Continuar" vuelve a la sala de espera. |
 | `js/vista/feedback.js` | Convierte `estado.eventos` en sonidos, flash de daño, brillo al evolucionar, aro del especial y avisos cortos. |
 
 ### Reglas para sumar un módulo
 
 - Hay **un solo objeto `estado`** (ver `EstadoJuego` en `estado.js`). Nada de variables globales sueltas con datos de la partida.
-- Los módulos de **lógica** exportan una función `(estado, dt) => void` que solo cambia el estado y nunca toca el DOM.
+- Los módulos de **lógica** exportan una función `(estado, dt) => void` que solo cambia el estado y nunca toca el DOM. Se agregan en su lugar de `PASOS_LOGICA` en `logica.js`.
 - Los módulos de **vista** exportan una función `crearVista...(elementos)` que recibe los elementos de la página y devuelve el paso `(estado) => void`, que solo lee el estado y dibuja. Se agregan en `crearPasosVista()` de `main.js`.
-- Para conectarlo, se importa en `main.js` y se agrega en su lugar de `PASOS_LOGICA` o de `crearPasosVista()` (ya hay un comentario por persona).
-- Cada jugador tiene su `intencion` (`dx`, `dy`, `especial`): la del local la llena `entrada.js` y la de los bots la llena `bots.js`. El movimiento y el especial leen solo `jugador.intencion`.
-- Para la realimentación se usa `registrarEvento(estado, 'golpe', jugadorId, otroId)`. Los eventos se borran al empezar cada cuadro, así `feedback.js` ve cada uno una sola vez.
+- Cada jugador tiene su `intencion` (`dx`, `dy`, `especial`): la de las personas llega por el socket y la guarda `servidor/partida.js`, y la de los bots la llena `bots.js`. El movimiento y el especial leen solo `jugador.intencion`.
+- Para la realimentación se usa `registrarEvento(estado, 'golpe', jugadorId, otroId)`. El servidor junta los eventos de los ticks que no mandó y el cliente se los pasa una sola vez a las vistas, así `feedback.js` ve cada uno una vez.
 - Los ids nuevos de orbes y proyectiles salen de `nuevoId(estado)`.
 - Cuando alguien queda eliminado: `vivo = false`, `hp = 0` y `eliminadoEn = tiempoTranscurrido(estado)`, para que la clasificación salga bien.
 - Las constantes nuevas van en `config.js`, en la sección que corresponde.
@@ -205,8 +224,8 @@ En la red local: http://192.168.1.20:3000
 2. Un jugador crea la sala y les pasa el código de 4 letras a los demás. Queda como anfitrión.
 3. Los demás entran con ese código. Caben 6 por sala, contando los bots.
 4. El anfitrión elige cuántos bots e inicia la partida. Hacen falta al menos 2 jugadores conectados.
-5. Si alguien se desconecta, conserva su lugar y puede volver a entrar. Si el que se fue era el anfitrión, el cargo pasa a otro jugador conectado.
-6. Al terminar, todos vuelven a la sala de espera con los resultados.
+5. Si alguien se desconecta, conserva su lugar y puede volver a entrar (también si recarga la página). Si el que se fue era el anfitrión y no vuelve en 5 segundos, el cargo pasa a otro jugador conectado.
+6. Al terminar, cada uno ve su modal de fin y con "Continuar" vuelve a la sala de espera, donde salen los resultados.
 
 ### En la red local
 
@@ -226,3 +245,4 @@ En la red local: http://192.168.1.20:3000
 | `servidor/reconexion.js` | Le devuelve su lugar a quien se reconecta con su token. |
 
 `npm run lint:js` revisa `js/` y también el servidor (`servidor.js` y `servidor/`), con las mismas reglas.
+
