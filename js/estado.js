@@ -2,15 +2,15 @@
 // la logica recibe (estado, dt) y solo cambia el estado, la vista solo lo lee y dibuja.
 
 import {
-  CANTIDAD_JUGADORES, DURACION_PARTIDA, HP_INICIAL, MAPA, NOMBRES_BOTS,
+  DURACION_PARTIDA, HP_INICIAL, MAPA,
   RADIO_APARICION, RADIO_ZONA_INICIAL, TIPOS_DATA, TIPO_JUGADOR_LOCAL,
 } from './config.js';
 
 /** @typedef {'data'|'vaccine'|'virus'|'free'} TipoData */
 
 /**
- * Lo que un jugador quiere hacer en este cuadro. El local la llena con el teclado
- * o el tap, los bots con su IA.
+ * Lo que un jugador quiere hacer en este cuadro. La manda su navegador por el
+ * socket (teclado o tap) y el servidor la guarda.
  * @typedef {object} Intencion
  * @property {number} dx Dirección horizontal, de -1 a 1.
  * @property {number} dy Dirección vertical, de -1 a 1.
@@ -21,7 +21,6 @@ import {
  * @typedef {object} Jugador
  * @property {number} id
  * @property {string} nombre Nickname que sale en el leaderboard.
- * @property {boolean} esBot
  * @property {number} x
  * @property {number} y
  * @property {number} hp Puntos de vida, también es el puntaje.
@@ -125,7 +124,7 @@ function tipoSegunIndice(indice) {
 
 /**
  * Crea un jugador con los valores de inicio.
- * @param {Humano & {esBot: boolean}} datos Id, nombre y si lo controla la compu.
+ * @param {Humano} datos Id y nombre.
  * @param {number} indice Posición en la lista.
  * @param {number} total Cuántos jugadores hay.
  * @returns {Jugador} Jugador nuevo.
@@ -147,35 +146,26 @@ function crearJugador(datos, indice, total) {
 }
 
 /**
- * Crea la lista de jugadores: primero las personas y después los bots, sin pasarse
- * de CANTIDAD_JUGADORES. Los bots usan ids que siguen después del id más alto.
+ * Crea la lista de jugadores con las personas de la sala, cada una con el mismo id
+ * que le dio la sala.
  * @param {Humano[]} humanos Personas de la sala.
- * @param {number} cantidadBots Bots que pidió el anfitrión.
  * @returns {Jugador[]} Todos los jugadores.
  */
-function crearJugadores(humanos, cantidadBots) {
-  const datos = humanos.map((humano) => ({ id: humano.id, nombre: humano.nombre, esBot: false }));
-  const bots = Math.min(cantidadBots, CANTIDAD_JUGADORES - humanos.length);
-  const primerIdBot = Math.max(-1, ...humanos.map((humano) => humano.id)) + 1;
-  for (let indice = 0; indice < bots; indice++) {
-    const nombre = NOMBRES_BOTS[indice % NOMBRES_BOTS.length];
-    datos.push({ id: primerIdBot + indice, nombre, esBot: true });
-  }
-  return datos.map((uno, indice) => crearJugador(uno, indice, datos.length));
+function crearJugadores(humanos) {
+  return humanos.map(({ id, nombre }, indice) => crearJugador({ id, nombre }, indice, humanos.length));
 }
 
 /**
  * Crea el estado de una partida nueva. Es la única fuente de verdad del juego.
  * @param {Humano[]} humanos Personas que juegan.
- * @param {number} [cantidadBots] Bots que se suman, por defecto los que llenen la partida.
  * @returns {EstadoJuego} Estado inicial.
  */
-export function crearEstadoInicial(humanos, cantidadBots = CANTIDAD_JUGADORES - humanos.length) {
+export function crearEstadoInicial(humanos) {
   return {
     fase: 'jugando',
     tiempoRestante: DURACION_PARTIDA,
     zona: { x: MAPA.ancho / 2, y: MAPA.alto / 2, radio: RADIO_ZONA_INICIAL },
-    jugadores: crearJugadores(humanos, cantidadBots),
+    jugadores: crearJugadores(humanos),
     orbes: [],
     proyectiles: [],
     jugadorLocalId: null,

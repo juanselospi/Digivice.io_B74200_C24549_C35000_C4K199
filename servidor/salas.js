@@ -1,4 +1,4 @@
-// salas del servidor (persona 1): crear, unirse, configurar, iniciar y salir.
+// salas del servidor (persona 1): crear, unirse, iniciar y salir.
 // es el unico archivo que escucha los mensajes de Socket.IO. lo de la partida se lo
 // pasa a partida.js y la reconexion a reconexion.js. ningun mensaje tumba el servidor:
 // los errores siempre vuelven en la respuesta como { ok: false, error }.
@@ -6,7 +6,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { CANTIDAD_JUGADORES } from '../js/config.js';
 import { aplicarEspecial, aplicarIntencion, detenerPartida, iniciarPartida } from './partida.js';
-import { reconectar } from './reconexion.js';
+import { cancelarEspera, esperarRegreso, reconectar } from './reconexion.js';
 
 /** @typedef {import('socket.io').Server} Servidor */
 /** @typedef {import('socket.io').Socket} Socket */
@@ -18,6 +18,8 @@ import { reconectar } from './reconexion.js';
  * @property {string} token Secreto para reconectar, solo lo tiene su navegador.
  * @property {string} socketId Conexión actual del jugador.
  * @property {boolean} conectado
+ * @property {ReturnType<typeof setTimeout>|null} esperaRegreso Timeout que le guarda el
+ *   lugar mientras esta desconectado (ver reconexion.js), null si esta conectado.
  */
 
 /**
@@ -25,7 +27,6 @@ import { reconectar } from './reconexion.js';
  * @property {string} codigo
  * @property {number} anfitrionId
  * @property {JugadorSala[]} jugadores
- * @property {{ bots: number }} config
  * @property {'espera'|'jugando'} fase
  * @property {import('../js/estado.js').EstadoJuego|null} estado
  * @property {ReturnType<typeof setInterval>|null} intervalo
@@ -43,12 +44,10 @@ const LETRAS_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const LARGO_CODIGO = 4;
 /** Largo del nombre, igual que el input de index.html. */
 const NOMBRE = { minimo: 3, maximo: 16 };
-/** Jugadores (humanos y bots) que caben en una sala. */
+/** Jugadores que caben en una sala. */
 const MAXIMO_JUGADORES = CANTIDAD_JUGADORES;
 /** Humanos conectados que hacen falta para iniciar. */
 const MINIMO_PARA_INICIAR = 2;
-/** Bots de una sala nueva. */
-const BOTS_POR_DEFECTO = 2;
 /**
  * Milisegundos que se le guarda el cargo al anfitrión si se desconecta. Al cambiar de
  * página (de la sala al juego y de vuelta) se desconecta un momento y no debe perderlo.
@@ -67,7 +66,6 @@ const MENSAJES = {
   'crear-sala': crearSala,
   unirse,
   reconectar: volverASala,
-  configurar,
   iniciar,
   intencion: mandarIntencion,
   especial: mandarEspecial,
@@ -146,7 +144,6 @@ function datosPublicos(sala) {
     codigo: sala.codigo,
     anfitrionId: sala.anfitrionId,
     jugadores: sala.jugadores.map(({ id, nombre, conectado }) => ({ id, nombre, conectado })),
-    config: { ...sala.config },
     fase: sala.fase,
     resultados: sala.resultados,
   };
@@ -159,15 +156,6 @@ function datosPublicos(sala) {
  */
 function avisarSala(io, sala) {
   io.to(sala.codigo).emit('sala', datosPublicos(sala));
-}
-
-/**
- * Bots que todavía caben con los humanos que hay.
- * @param {Sala} sala Sala a revisar.
- * @returns {number} Máximo de bots.
- */
-function maximoBots(sala) {
-  return MAXIMO_JUGADORES - sala.jugadores.length;
 }
 
 /**
@@ -207,10 +195,11 @@ function esperarAnfitrion(io, sala) {
  * @returns {JugadorSala} Jugador nuevo, con su token.
  */
 function agregarJugador(sala, socket, nombre) {
-  const jugador = { id: sala.siguienteId, nombre, token: randomUUID(), socketId: socket.id, conectado: true };
+  const jugador = {
+    id: sala.siguienteId, nombre, token: randomUUID(), socketId: socket.id, conectado: true, esperaRegreso: null,
+  };
   sala.siguienteId++;
   sala.jugadores.push(jugador);
-  sala.config.bots = Math.min(sala.config.bots, maximoBots(sala));
   socket.join(sala.codigo);
   socket.data = { codigo: sala.codigo, jugadorId: jugador.id };
   return jugador;
@@ -227,7 +216,7 @@ function crearSala(io, socket, datos) {
   const nombre = limpiarNombre(datos.nombre);
   if (!nombre || buscarJugador(socket)) return fallo('jugada-invalida');
   const sala = {
-    codigo: crearCodigo(), anfitrionId: 0, jugadores: [], config: { bots: BOTS_POR_DEFECTO },
+    codigo: crearCodigo(), anfitrionId: 0, jugadores: [],
     fase: 'espera', estado: null, intervalo: null, resultados: null, siguienteId: 0,
     esperaAnfitrion: null,
   };
@@ -272,24 +261,6 @@ function volverASala(io, socket, datos) {
   const respuesta = reconectar(sala, socket, datos.token);
   if (respuesta.ok) avisarSala(io, sala);
   return respuesta;
-}
-
-/**
- * Mensaje 'configurar': el anfitrión elige cuántos bots, mientras esperan.
- * @param {Servidor} io Servidor de Socket.IO.
- * @param {Socket} socket Conexión que lo mandó.
- * @param {{ bots?: unknown }} datos Cantidad de bots.
- * @returns {Respuesta} { ok: true } si quedó.
- */
-function configurar(io, socket, datos) {
-  const sala = salaDelAnfitrion(socket);
-  if (!sala) return fallo('no-autorizado');
-  const { bots } = datos;
-  const valido = Number.isInteger(bots) && bots >= 0 && bots <= maximoBots(sala);
-  if (!valido || sala.fase !== 'espera') return fallo('jugada-invalida');
-  sala.config.bots = bots;
-  avisarSala(io, sala);
-  return { ok: true };
 }
 
 /**
@@ -346,8 +317,36 @@ function quedarseQuieto(sala, jugadorId) {
 }
 
 /**
- * Mensaje 'salir': deja la sala. Si era el anfitrión el cargo pasa a otro y si no
- * queda nadie la sala se cierra.
+ * Cierra la sala que se quedo sin nadie: para la partida y la espera del anfitrion.
+ * @param {Sala} sala Sala vacia.
+ */
+function cerrarSala(sala) {
+  if (sala.fase === 'jugando') detenerPartida(sala);
+  clearTimeout(sala.esperaAnfitrion);
+  salas.delete(sala.codigo);
+}
+
+/**
+ * Saca al jugador de la sala, porque salio o porque no volvio a tiempo. Si era el
+ * anfitrion el cargo pasa a otro y si no queda nadie la sala se cierra.
+ * @param {Servidor} io Servidor de Socket.IO.
+ * @param {Sala} sala Sala del jugador.
+ * @param {JugadorSala} jugador Jugador que sale.
+ */
+function sacarDeSala(io, sala, jugador) {
+  cancelarEspera(jugador);
+  quedarseQuieto(sala, jugador.id);
+  sala.jugadores = sala.jugadores.filter((otro) => otro !== jugador);
+  if (sala.jugadores.length === 0) {
+    cerrarSala(sala);
+    return;
+  }
+  revisarAnfitrion(sala);
+  avisarSala(io, sala);
+}
+
+/**
+ * Mensaje 'salir': deja la sala.
  * @param {Servidor} io Servidor de Socket.IO.
  * @param {Socket} socket Conexión que lo mandó.
  * @returns {Respuesta} Siempre { ok: true }.
@@ -355,35 +354,31 @@ function quedarseQuieto(sala, jugadorId) {
 function salir(io, socket) {
   const actual = buscarJugador(socket);
   if (!actual) return { ok: true };
-  const { sala, jugador } = actual;
-  quedarseQuieto(sala, jugador.id);
-  sala.jugadores = sala.jugadores.filter((otro) => otro !== jugador);
-  socket.leave(sala.codigo);
+  socket.leave(actual.sala.codigo);
   socket.data = {};
-  if (sala.jugadores.length === 0) {
-    if (sala.fase === 'jugando') detenerPartida(sala);
-    salas.delete(sala.codigo);
-    return { ok: true };
-  }
-  revisarAnfitrion(sala);
-  avisarSala(io, sala);
+  sacarDeSala(io, actual.sala, actual.jugador);
   return { ok: true };
 }
 
 /**
  * Se cayó la conexión: el jugador conserva su lugar para reconectar, pero queda
  * como desconectado y quieto. Si era el anfitrión y no vuelve pronto, el cargo pasa
- * a otro conectado.
+ * a otro conectado. Si no vuelve en el tiempo de reconexion.js, sale de la sala.
  * @param {Servidor} io Servidor de Socket.IO.
  * @param {Socket} socket Conexión que se cayó.
  */
 function desconectar(io, socket) {
   const actual = buscarJugador(socket);
   if (!actual) return;
-  actual.jugador.conectado = false;
-  quedarseQuieto(actual.sala, actual.jugador.id);
-  if (actual.sala.anfitrionId === actual.jugador.id) esperarAnfitrion(io, actual.sala);
-  avisarSala(io, actual.sala);
+  const { sala, jugador } = actual;
+  jugador.conectado = false;
+  quedarseQuieto(sala, jugador.id);
+  if (sala.anfitrionId === jugador.id) esperarAnfitrion(io, sala);
+  esperarRegreso(sala, jugador, () => sinTumbar('jugador-fantasma', () => {
+    // pudo haber salido o cerrado la sala mientras tanto
+    if (salas.get(sala.codigo) === sala && sala.jugadores.includes(jugador)) sacarDeSala(io, sala, jugador);
+  }));
+  avisarSala(io, sala);
 }
 
 /**

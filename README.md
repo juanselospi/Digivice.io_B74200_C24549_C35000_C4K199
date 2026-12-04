@@ -145,14 +145,13 @@ La partida corre **en el servidor**. El navegador solo manda lo que quiere hacer
 | Archivo | Qué hace |
 | :---- | :---- |
 | `js/config.js` | Constantes de las reglas (etapas 8/12/16 % y 4/8/12 %, duración, mapa, zona, envíos por segundo). |
-| `js/estado.js` | `crearEstadoInicial(humanos, bots)`, los `@typedef` de todos los tipos y ayudas (`registrarEvento`, `jugadorLocal`, `nuevoId`). |
+| `js/estado.js` | `crearEstadoInicial(humanos)`, los `@typedef` de todos los tipos y ayudas (`registrarEvento`, `jugadorLocal`, `nuevoId`). |
 | `js/logica.js` | `PASOS_LOGICA`: la lista de pasos que corre el servidor en cada tick, en orden. |
 | `js/partida.js` | Reloj, fin de partida (tiempo agotado o un solo vivo), ganador y `clasificacion()` para las tablas. |
 | `js/geometria.js` | Distancias, direcciones y puntos al azar dentro de un círculo. |
 | `js/progreso.js` | `radioJugador()` (tamaño según el hp), puntaje y barra de evolución. |
 | `js/orbes.js` | Orbes que salen dentro de la zona segura y se recogen al tocarlos. |
 | `js/movimiento.js` | Mueve a cada jugador según su `intencion` sin salirse del mapa. |
-| `js/bots.js` | IA de los bots: vuelven a la zona, huyen, persiguen o van por orbes. |
 | `js/zona.js` | La zona segura se cierra por escalones y hace daño a quien quede afuera. |
 | `js/combate.js` | Daño por contacto entre dos Digimon, según la etapa del que pega. |
 | `js/especial.js` | Ataque especial: cobra el HP, crea el proyectil, lo mueve y aplica el impacto. |
@@ -166,7 +165,7 @@ La partida corre **en el servidor**. El navegador solo manda lo que quiere hacer
 | `js/inicio.js` | `index.html`: crear sala o unirse con código, con los errores del servidor. |
 | `js/conexion.js` | Abre el socket, manda mensajes esperando la respuesta y reconecta después de cada corte. |
 | `js/sesion.js` | La sesión de la sala en `sessionStorage` (una por pestaña) y el nombre y los mejores marcadores en `localStorage`. |
-| `js/lobby/main.js` | `lobby.html`: redibuja la sala con cada mensaje `sala`, configurar e iniciar (anfitrión) y salir. |
+| `js/lobby/main.js` | `lobby.html`: redibuja la sala con cada mensaje `sala`, iniciar (anfitrión) y salir. |
 | `js/lobby/dibujar.js` | Dibuja la sala de espera: jugadores, cupo y configuración. |
 | `js/lobby/marcadores.js` | Resultados de la última partida y mejores marcadores. |
 | `js/main.js` | `juego.html`: vuelve a la sala con la sesión, recibe cada estado y lo dibuja con `requestAnimationFrame`. |
@@ -182,7 +181,7 @@ La partida corre **en el servidor**. El navegador solo manda lo que quiere hacer
 - Hay **un solo objeto `estado`** (ver `EstadoJuego` en `estado.js`). Nada de variables globales sueltas con datos de la partida.
 - Los módulos de **lógica** exportan una función `(estado, dt) => void` que solo cambia el estado y nunca toca el DOM. Se agregan en su lugar de `PASOS_LOGICA` en `logica.js`.
 - Los módulos de **vista** exportan una función `crearVista...(elementos)` que recibe los elementos de la página y devuelve el paso `(estado) => void`, que solo lee el estado y dibuja. Se agregan en `crearPasosVista()` de `main.js`.
-- Cada jugador tiene su `intencion` (`dx`, `dy`, `especial`): la de las personas llega por el socket y la guarda `servidor/partida.js`, y la de los bots la llena `bots.js`. El movimiento y el especial leen solo `jugador.intencion`.
+- Cada jugador tiene su `intencion` (`dx`, `dy`, `especial`): llega por el socket y la guarda `servidor/partida.js`. El movimiento y el especial leen solo `jugador.intencion`.
 - Para la realimentación se usa `registrarEvento(estado, 'golpe', jugadorId, otroId)`. El servidor junta los eventos de los ticks que no mandó y el cliente se los pasa una sola vez a las vistas, así `feedback.js` ve cada uno una vez.
 - Los ids nuevos de orbes y proyectiles salen de `nuevoId(estado)`.
 - Cuando alguien queda eliminado: `vivo = false`, `hp = 0` y `eliminadoEn = tiempoTranscurrido(estado)`, para que la clasificación salga bien.
@@ -223,9 +222,9 @@ En la red local: http://192.168.1.20:3000
 
 1. Abrir la dirección que imprimió el servidor.
 2. Un jugador crea la sala y les pasa el código de 4 letras a los demás. Queda como anfitrión.
-3. Los demás entran con ese código. Caben 6 por sala, contando los bots.
-4. El anfitrión elige cuántos bots e inicia la partida. Hacen falta al menos 2 jugadores conectados.
-5. Si alguien se desconecta, conserva su lugar y puede volver a entrar (también si recarga la página). Si el que se fue era el anfitrión y no vuelve en 5 segundos, el cargo pasa a otro jugador conectado.
+3. Los demás entran con ese código. Caben 6 por sala.
+4. El anfitrión inicia la partida. Hacen falta al menos 2 jugadores conectados.
+5. Si alguien se desconecta, conserva su lugar y puede volver a entrar (también si recarga la página). Si el que se fue era el anfitrión y no vuelve en 5 segundos, el cargo pasa a otro jugador conectado. Si no vuelve en 30 segundos sale de la sala y deja libre su lugar; a media partida se le guarda hasta que termine.
 6. Al terminar, cada uno ve su modal de fin y con "Continuar" vuelve a la sala de espera, donde salen los resultados.
 
 ### En la red local
@@ -241,9 +240,9 @@ En la red local: http://192.168.1.20:3000
 | Archivo | Qué hace |
 | :---- | :---- |
 | `servidor.js` | Arranca Express y Socket.IO e imprime las direcciones. Solo sirve las páginas, `css/`, `js/` y `assets/`: lo demás (`servidor/`, `package.json`, `node_modules/`) da 404. |
-| `servidor/salas.js` | Crear sala, unirse, configurar, iniciar, salir y desconexiones. Es el único que escucha los mensajes de Socket.IO. Los errores vuelven en la respuesta del mensaje (`sala-inexistente`, `sala-llena`, `partida-en-curso`, `no-autorizado`, `jugada-invalida`) y nunca tumban el servidor. |
+| `servidor/salas.js` | Crear sala, unirse, iniciar, salir y desconexiones. Es el único que escucha los mensajes de Socket.IO. Los errores vuelven en la respuesta del mensaje (`sala-inexistente`, `sala-llena`, `partida-en-curso`, `no-autorizado`, `jugada-invalida`) y nunca tumban el servidor. |
 | `servidor/partida.js` | El loop de la partida: corre la lógica de `js/` y les manda el estado a todos los de la sala. |
-| `servidor/reconexion.js` | Le devuelve su lugar a quien se reconecta con su token. |
+| `servidor/reconexion.js` | Le devuelve su lugar a quien se reconecta con su token, y saca de la sala a quien no vuelve en 30 segundos (así no quedan jugadores fantasma ni salas vacías). |
 
 `npm run lint:js` revisa `js/` y también el servidor (`servidor.js` y `servidor/`), con las mismas reglas.
 
@@ -262,10 +261,10 @@ Para el Arcade Day. Dura unos 5 minutos y hacen falta dos jugadores: dos compus,
 | :---- | :---- | :---- | :---- |
 | 1 | Jugador A | Escribe su nickname y le da al botón de jugar (crear sala). | La sala de espera con el código de 4 letras. A es el anfitrión. |
 | 2 | Jugador B | Escribe su nickname y el código, y le da a "Unirse". | B aparece en la sala de A al instante, sin recargar. |
-| 3 | Jugador A | Cambia la cantidad de bots y le da a "Iniciar partida". | Solo el anfitrión puede configurar e iniciar. Los dos pasan al juego al mismo tiempo. |
+| 3 | Jugador A | Le da a "Iniciar partida". | Solo el anfitrión puede iniciar. Los dos pasan al juego al mismo tiempo. |
 | 4 | Los dos | Se mueven (flechas, WASD o tap), recogen orbes y lanzan el especial (espacio). | Los dos ven la misma partida: es el servidor el que la corre. Leaderboard, reloj y zona cambian en vivo. |
 | 5 | Jugador B | Recarga la página (o apaga el wifi unos segundos). | Mientras no está, su Digimon se queda quieto. Al volver sigue en la misma partida, con su puntaje. |
 | 6 | Los dos | Juegan hasta el final. La partida dura 5 minutos, o termina antes si queda uno solo. | Modal de victoria o de derrota con la tabla de la partida. |
 | 7 | Los dos | Le dan a "Continuar". | Vuelven a la sala de espera, con los resultados de la partida y los mejores marcadores. A sigue siendo el anfitrión. |
 
-Al final se deja la sala abierta y se pasa el código para que la clase juegue (caben 6 por sala, contando los bots).
+Al final se deja la sala abierta y se pasa el código para que la clase juegue (caben 6 por sala).

@@ -65,16 +65,11 @@
 
     <section class="tarjeta lobby__config">
       <h2>Partida</h2>
-      <!-- el formulario solo lo ve el anfitrion, los demas ven el parrafo de abajo -->
+      <!-- el boton de iniciar solo lo ve el anfitrion, los demas solo ven la pista -->
       <form class="lobby__formulario" id="config" hidden>
-        <p class="lobby__campo">
-          <label for="bots">Bots</label>
-          <input class="campo" type="number" id="bots" name="bots" min="0" max="4" step="1" value="2" inputmode="numeric">
-        </p>
         <button class="boton" type="submit" id="iniciar">Iniciar partida</button>
       </form>
-      <p class="lobby__bots" id="config-texto">Bots: 2</p>
-      <p class="lobby__pista" id="config-pista">Solo el anfitrión puede cambiar la partida e iniciarla.</p>
+      <p class="lobby__pista" id="config-pista">Solo el anfitrión puede iniciar la partida.</p>
     </section>
 
     <section class="tarjeta lobby__resultados" id="resultados" hidden>
