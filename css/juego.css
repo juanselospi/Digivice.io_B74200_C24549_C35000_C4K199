@@ -427,6 +427,21 @@
   opacity: 0;
 }
 
+/* aviso de la conexion (main.js): centrado sobre el mapa, vacio no se ve */
+.conexion {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  width: fit-content;
+  margin-inline: auto;
+  font-weight: 700;
+  text-align: center;
+}
+
+.conexion:empty {
+  display: none;
+}
+
 /* flash de daño: borde rojo por dentro del mapa mientras te sigan pegando */
 .mapa::after {
   content: "";
