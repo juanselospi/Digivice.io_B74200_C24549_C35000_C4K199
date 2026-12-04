@@ -822,9 +822,51 @@ body {
   }
 }
 
-/* celular acostado: el HUD va en las esquinas como en compu, pero mas angosto */
-@media (height < 30rem) {
+/* celular acostado: el HUD va en las esquinas como en compu, aunque la pantalla
+   mida menos de 48rem (safari en iphone deja unos 750 x 270 px por el notch y las
+   barras). como queda poca altura, el aro es mas chico y se quita lo que se repite */
+@media (orientation: landscape) and (height < 30rem) {
+  .encabezado--partida {
+    padding-block: var(--espacio-1);
+  }
+
+  .encabezado--partida .boton {
+    min-height: 2rem;
+  }
+
+  .partida {
+    --anillo: 4.5rem;
+    --ataque: 4rem;
+
+    grid-template:
+      "digimon tiempo leaderboard" auto
+      ". . ." 1fr
+      ". vista ataque" auto / 1fr auto 1fr;
+  }
+
+  .digimon {
+    justify-self: start;
+  }
+
   .leaderboard {
-    width: 12rem;
+    justify-self: end;
+    width: 11rem;
+  }
+
+  .digimon__puntaje,
+  .tiempo__reloj {
+    font-size: var(--titulo-3);
+  }
+
+  /* el boton es mas chico, con el icono de siempre no cabia el costo */
+  .ataque__boton::before {
+    width: 1.25rem;
+  }
+
+  /* el tipo ya sale en el aro ("0/20 Vaccine") y el nombre en el mapa */
+  .digimon__etiqueta,
+  .digimon__nombre,
+  .digimon__tipo {
+    display: none;
   }
 }
