@@ -224,7 +224,7 @@ En la red local: http://192.168.1.20:3000
 2. Un jugador crea la sala y les pasa el código de 4 letras a los demás. Queda como anfitrión.
 3. Los demás entran con ese código. Caben 6 por sala.
 4. El anfitrión inicia la partida. Hacen falta al menos 2 jugadores conectados.
-5. Si alguien se desconecta, conserva su lugar y puede volver a entrar (también si recarga la página). Si el que se fue era el anfitrión y no vuelve en 5 segundos, el cargo pasa a otro jugador conectado.
+5. Si alguien se desconecta, conserva su lugar y puede volver a entrar (también si recarga la página). Si el que se fue era el anfitrión y no vuelve en 5 segundos, el cargo pasa a otro jugador conectado. Si no vuelve en 30 segundos sale de la sala y deja libre su lugar; a media partida se le guarda hasta que termine.
 6. Al terminar, cada uno ve su modal de fin y con "Continuar" vuelve a la sala de espera, donde salen los resultados.
 
 ### En la red local
@@ -242,7 +242,7 @@ En la red local: http://192.168.1.20:3000
 | `servidor.js` | Arranca Express y Socket.IO e imprime las direcciones. Solo sirve las páginas, `css/`, `js/` y `assets/`: lo demás (`servidor/`, `package.json`, `node_modules/`) da 404. |
 | `servidor/salas.js` | Crear sala, unirse, iniciar, salir y desconexiones. Es el único que escucha los mensajes de Socket.IO. Los errores vuelven en la respuesta del mensaje (`sala-inexistente`, `sala-llena`, `partida-en-curso`, `no-autorizado`, `jugada-invalida`) y nunca tumban el servidor. |
 | `servidor/partida.js` | El loop de la partida: corre la lógica de `js/` y les manda el estado a todos los de la sala. |
-| `servidor/reconexion.js` | Le devuelve su lugar a quien se reconecta con su token. |
+| `servidor/reconexion.js` | Le devuelve su lugar a quien se reconecta con su token, y saca de la sala a quien no vuelve en 30 segundos (así no quedan jugadores fantasma ni salas vacías). |
 
 `npm run lint:js` revisa `js/` y también el servidor (`servidor.js` y `servidor/`), con las mismas reglas.
 

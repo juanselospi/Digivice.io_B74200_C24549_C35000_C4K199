@@ -6,7 +6,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { CANTIDAD_JUGADORES } from '../js/config.js';
 import { aplicarEspecial, aplicarIntencion, detenerPartida, iniciarPartida } from './partida.js';
-import { reconectar } from './reconexion.js';
+import { cancelarEspera, esperarRegreso, reconectar } from './reconexion.js';
 
 /** @typedef {import('socket.io').Server} Servidor */
 /** @typedef {import('socket.io').Socket} Socket */
@@ -18,6 +18,8 @@ import { reconectar } from './reconexion.js';
  * @property {string} token Secreto para reconectar, solo lo tiene su navegador.
  * @property {string} socketId Conexión actual del jugador.
  * @property {boolean} conectado
+ * @property {ReturnType<typeof setTimeout>|null} esperaRegreso Timeout que le guarda el
+ *   lugar mientras esta desconectado (ver reconexion.js), null si esta conectado.
  */
 
 /**
@@ -193,7 +195,9 @@ function esperarAnfitrion(io, sala) {
  * @returns {JugadorSala} Jugador nuevo, con su token.
  */
 function agregarJugador(sala, socket, nombre) {
-  const jugador = { id: sala.siguienteId, nombre, token: randomUUID(), socketId: socket.id, conectado: true };
+  const jugador = {
+    id: sala.siguienteId, nombre, token: randomUUID(), socketId: socket.id, conectado: true, esperaRegreso: null,
+  };
   sala.siguienteId++;
   sala.jugadores.push(jugador);
   socket.join(sala.codigo);
@@ -313,8 +317,36 @@ function quedarseQuieto(sala, jugadorId) {
 }
 
 /**
- * Mensaje 'salir': deja la sala. Si era el anfitrión el cargo pasa a otro y si no
- * queda nadie la sala se cierra.
+ * Cierra la sala que se quedo sin nadie: para la partida y la espera del anfitrion.
+ * @param {Sala} sala Sala vacia.
+ */
+function cerrarSala(sala) {
+  if (sala.fase === 'jugando') detenerPartida(sala);
+  clearTimeout(sala.esperaAnfitrion);
+  salas.delete(sala.codigo);
+}
+
+/**
+ * Saca al jugador de la sala, porque salio o porque no volvio a tiempo. Si era el
+ * anfitrion el cargo pasa a otro y si no queda nadie la sala se cierra.
+ * @param {Servidor} io Servidor de Socket.IO.
+ * @param {Sala} sala Sala del jugador.
+ * @param {JugadorSala} jugador Jugador que sale.
+ */
+function sacarDeSala(io, sala, jugador) {
+  cancelarEspera(jugador);
+  quedarseQuieto(sala, jugador.id);
+  sala.jugadores = sala.jugadores.filter((otro) => otro !== jugador);
+  if (sala.jugadores.length === 0) {
+    cerrarSala(sala);
+    return;
+  }
+  revisarAnfitrion(sala);
+  avisarSala(io, sala);
+}
+
+/**
+ * Mensaje 'salir': deja la sala.
  * @param {Servidor} io Servidor de Socket.IO.
  * @param {Socket} socket Conexión que lo mandó.
  * @returns {Respuesta} Siempre { ok: true }.
@@ -322,35 +354,31 @@ function quedarseQuieto(sala, jugadorId) {
 function salir(io, socket) {
   const actual = buscarJugador(socket);
   if (!actual) return { ok: true };
-  const { sala, jugador } = actual;
-  quedarseQuieto(sala, jugador.id);
-  sala.jugadores = sala.jugadores.filter((otro) => otro !== jugador);
-  socket.leave(sala.codigo);
+  socket.leave(actual.sala.codigo);
   socket.data = {};
-  if (sala.jugadores.length === 0) {
-    if (sala.fase === 'jugando') detenerPartida(sala);
-    salas.delete(sala.codigo);
-    return { ok: true };
-  }
-  revisarAnfitrion(sala);
-  avisarSala(io, sala);
+  sacarDeSala(io, actual.sala, actual.jugador);
   return { ok: true };
 }
 
 /**
  * Se cayó la conexión: el jugador conserva su lugar para reconectar, pero queda
  * como desconectado y quieto. Si era el anfitrión y no vuelve pronto, el cargo pasa
- * a otro conectado.
+ * a otro conectado. Si no vuelve en el tiempo de reconexion.js, sale de la sala.
  * @param {Servidor} io Servidor de Socket.IO.
  * @param {Socket} socket Conexión que se cayó.
  */
 function desconectar(io, socket) {
   const actual = buscarJugador(socket);
   if (!actual) return;
-  actual.jugador.conectado = false;
-  quedarseQuieto(actual.sala, actual.jugador.id);
-  if (actual.sala.anfitrionId === actual.jugador.id) esperarAnfitrion(io, actual.sala);
-  avisarSala(io, actual.sala);
+  const { sala, jugador } = actual;
+  jugador.conectado = false;
+  quedarseQuieto(sala, jugador.id);
+  if (sala.anfitrionId === jugador.id) esperarAnfitrion(io, sala);
+  esperarRegreso(sala, jugador, () => sinTumbar('jugador-fantasma', () => {
+    // pudo haber salido o cerrado la sala mientras tanto
+    if (salas.get(sala.codigo) === sala && sala.jugadores.includes(jugador)) sacarDeSala(io, sala, jugador);
+  }));
+  avisarSala(io, sala);
 }
 
 /**
