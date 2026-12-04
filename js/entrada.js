@@ -1,9 +1,9 @@
 // entrada del jugador local: flechas/WASD, barra espaciadora y tap en movil.
-// todo se guarda en estado.entrada y cada cuadro se pasa a la intencion del jugador local.
+// el cliente no mueve a nadie: le manda al servidor la direccion ('intencion') y el especial.
 
-import { jugadorLocal } from './estado.js';
+import { TICKS_POR_SEGUNDO } from './config.js';
 
-/** @typedef {import('./estado.js').EstadoJuego} EstadoJuego */
+/** @typedef {import('socket.io-client').Socket} Socket */
 
 /** Dirección [dx, dy] de cada tecla de movimiento (event.code). */
 const DIRECCION_TECLA = {
@@ -15,6 +15,19 @@ const DIRECCION_TECLA = {
 
 /** Distancia mínima en px del centro del mapa para que el tap mueva. */
 const ZONA_MUERTA_TAP = 10;
+
+/** Milisegundos mínimos entre dos 'intencion', así arrastrar el dedo no llena el socket. */
+const ESPERA_ENVIO = 1000 / TICKS_POR_SEGUNDO;
+
+/**
+ * Lo que está tocando el jugador y lo último que se le mandó al servidor.
+ * @typedef {object} Control
+ * @property {Socket} socket Conexión con el servidor.
+ * @property {{dx: number, dy: number}} direccion Dirección que quiere el jugador ahora.
+ * @property {string} enviada Última dirección mandada, como texto para comparar.
+ * @property {number} ultimoEnvio performance.now() del último envío.
+ * @property {number|null} pendiente Timeout del envío que espera su turno.
+ */
 
 /**
  * Hace que el vector mida 1 (o 0), asi en diagonal no se va mas rapido.
@@ -28,99 +41,130 @@ function normalizar(dx, dy) {
 }
 
 /**
- * Guarda en el estado la dirección que suman las teclas apretadas.
- * @param {EstadoJuego} estado Estado de la partida.
- * @param {Set<string>} teclas Códigos de las teclas de movimiento apretadas.
+ * Manda la dirección al servidor si cambió desde el último envío.
+ * @param {Control} control Estado de la entrada.
+ * @param {boolean} [siempre] Mandarla aunque sea la misma (al reconectar).
  */
-function actualizarDireccionTeclado(estado, teclas) {
+function enviarDireccion(control, siempre = false) {
+  const datos = {
+    dx: Math.round(control.direccion.dx * 1000) / 1000,
+    dy: Math.round(control.direccion.dy * 1000) / 1000,
+  };
+  const texto = `${datos.dx},${datos.dy}`;
+  if (!siempre && texto === control.enviada) return;
+  control.socket.emit('intencion', datos);
+  control.enviada = texto;
+  control.ultimoEnvio = performance.now();
+}
+
+/**
+ * Guarda la dirección nueva y la manda apenas toque, sin pasarse de ESPERA_ENVIO.
+ * @param {Control} control Estado de la entrada.
+ * @param {{dx: number, dy: number}} direccion Dirección nueva.
+ */
+function cambiarDireccion(control, direccion) {
+  Object.assign(control.direccion, direccion);
+  if (control.pendiente !== null) return;
+  const espera = Math.max(0, control.ultimoEnvio + ESPERA_ENVIO - performance.now());
+  control.pendiente = setTimeout(() => {
+    control.pendiente = null;
+    enviarDireccion(control);
+  }, espera);
+}
+
+/**
+ * Pide el ataque especial. El servidor lo apaga después de usarlo.
+ * @param {Control} control Estado de la entrada.
+ */
+function lanzarEspecial(control) {
+  control.socket.emit('especial', {});
+}
+
+/**
+ * Dirección que suman las teclas apretadas.
+ * @param {Set<string>} teclas Códigos de las teclas de movimiento apretadas.
+ * @returns {{dx: number, dy: number}} Dirección normalizada.
+ */
+function direccionTeclado(teclas) {
   let dx = 0;
   let dy = 0;
   for (const tecla of teclas) {
     dx += DIRECCION_TECLA[tecla][0];
     dy += DIRECCION_TECLA[tecla][1];
   }
-  Object.assign(estado.entrada, normalizar(dx, dy));
+  return normalizar(dx, dy);
 }
 
 /**
- * Guarda la dirección desde el centro del mapa (donde está el jugador) hacia el dedo.
- * @param {EstadoJuego} estado Estado de la partida.
+ * Dirección desde el centro del mapa (donde está el jugador) hacia el dedo.
  * @param {HTMLCanvasElement} lienzo Canvas del mapa.
  * @param {PointerEvent} evento Evento del tap o del mouse.
+ * @returns {{dx: number, dy: number}} Dirección normalizada.
  */
-function apuntarHacia(estado, lienzo, evento) {
+function direccionTap(lienzo, evento) {
   const caja = lienzo.getBoundingClientRect();
   const dx = evento.clientX - (caja.left + caja.width / 2);
   const dy = evento.clientY - (caja.top + caja.height / 2);
-  const cerca = Math.hypot(dx, dy) < ZONA_MUERTA_TAP;
-  Object.assign(estado.entrada, cerca ? { dx: 0, dy: 0 } : normalizar(dx, dy));
+  return Math.hypot(dx, dy) < ZONA_MUERTA_TAP ? { dx: 0, dy: 0 } : normalizar(dx, dy);
 }
 
 /**
  * Escucha el teclado: movimiento con flechas/WASD y especial con espacio.
- * @param {EstadoJuego} estado Estado de la partida.
+ * @param {Control} control Estado de la entrada.
  */
-function escucharTeclado(estado) {
+function escucharTeclado(control) {
   const teclas = new Set();
   window.addEventListener('keydown', (evento) => {
     if (evento.code in DIRECCION_TECLA) {
       evento.preventDefault();
       teclas.add(evento.code);
-      actualizarDireccionTeclado(estado, teclas);
+      cambiarDireccion(control, direccionTeclado(teclas));
     } else if (evento.code === 'Space') {
       evento.preventDefault();
-      if (!evento.repeat) estado.entrada.especial = true;
+      if (!evento.repeat) lanzarEspecial(control);
     }
   });
   window.addEventListener('keyup', (evento) => {
-    if (!teclas.delete(evento.code)) return;
-    actualizarDireccionTeclado(estado, teclas);
+    if (teclas.delete(evento.code)) cambiarDireccion(control, direccionTeclado(teclas));
   });
   // si se sale de la ventana con una tecla apretada, que no se quede pegada
   window.addEventListener('blur', () => {
     teclas.clear();
-    actualizarDireccionTeclado(estado, teclas);
+    cambiarDireccion(control, direccionTeclado(teclas));
   });
 }
 
 /**
  * Escucha el tap (o arrastrar con el mouse) sobre el mapa para moverse hacia ese punto.
- * @param {EstadoJuego} estado Estado de la partida.
+ * @param {Control} control Estado de la entrada.
  * @param {HTMLCanvasElement} lienzo Canvas del mapa.
  */
-function escucharTap(estado, lienzo) {
-  const soltar = () => Object.assign(estado.entrada, { dx: 0, dy: 0 });
+function escucharTap(control, lienzo) {
+  const soltar = () => cambiarDireccion(control, { dx: 0, dy: 0 });
   lienzo.addEventListener('pointerdown', (evento) => {
     lienzo.setPointerCapture(evento.pointerId);
-    apuntarHacia(estado, lienzo, evento);
+    cambiarDireccion(control, direccionTap(lienzo, evento));
   });
   lienzo.addEventListener('pointermove', (evento) => {
-    if (lienzo.hasPointerCapture(evento.pointerId)) apuntarHacia(estado, lienzo, evento);
+    if (lienzo.hasPointerCapture(evento.pointerId)) cambiarDireccion(control, direccionTap(lienzo, evento));
   });
   lienzo.addEventListener('pointerup', soltar);
   lienzo.addEventListener('pointercancel', soltar);
 }
 
 /**
- * Conecta todos los controles del jugador local con el estado.
- * @param {EstadoJuego} estado Estado de la partida.
+ * Conecta los controles del jugador local con el servidor.
+ * @param {Socket} socket Conexión con el servidor.
  * @param {HTMLCanvasElement} lienzo Canvas del mapa.
  * @param {HTMLButtonElement} botonEspecial Botón del ataque especial (para tap en móvil).
+ * @returns {() => void} Vuelve a mandar la dirección actual. Sirve al reconectar,
+ *   porque mientras no hubo conexión el servidor dejó quieto al Digimon.
  */
-export function configurarEntrada(estado, lienzo, botonEspecial) {
-  escucharTeclado(estado);
-  escucharTap(estado, lienzo);
-  botonEspecial.addEventListener('click', () => {
-    estado.entrada.especial = true;
-  });
-}
-
-/**
- * Paso de lógica: copia la entrada a la intención del jugador local. El especial
- * se apaga después de copiarlo, así cada toque lanza un solo ataque.
- * @param {EstadoJuego} estado Estado de la partida.
- */
-export function aplicarEntrada(estado) {
-  Object.assign(jugadorLocal(estado).intencion, estado.entrada);
-  estado.entrada.especial = false;
+export function configurarEntrada(socket, lienzo, botonEspecial) {
+  /** @type {Control} */
+  const control = { socket, direccion: { dx: 0, dy: 0 }, enviada: '0,0', ultimoEnvio: 0, pendiente: null };
+  escucharTeclado(control);
+  escucharTap(control, lienzo);
+  botonEspecial.addEventListener('click', () => lanzarEspecial(control));
+  return () => enviarDireccion(control, true);
 }

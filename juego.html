@@ -24,9 +24,9 @@
     <a class="encabezado__logo" href="index.html">
       <img src="assets/logo/rebranding.png" alt="Digivice.io, volver al inicio" width="160" height="32">
     </a>
-    <p class="encabezado__dato">Sala ABC123</p>
+    <p class="encabezado__dato" id="sala-codigo">Sala ABC123</p>
     <p class="encabezado__dato encabezado__dato--suave">5 de 6 jugadores</p>
-    <a class="boton boton--borde" href="index.html">Salir de la partida</a>
+    <a class="boton boton--borde" id="salir" href="index.html">Salir de la partida</a>
   </header>
 
   <main class="partida">
@@ -103,6 +103,9 @@
          empieza vacio, el JS lo llena y el role="status" hace que los lectores de pantalla lo lean -->
     <p class="hud mensaje" role="status"></p>
 
+    <!-- en medio del mapa: avisos de la conexion con el servidor (conectando, reconectando) -->
+    <p class="hud conexion" id="conexion" role="status">Conectando con el servidor…</p>
+
     <!-- abajo a la derecha -->
     <section class="hud ataque">
       <h2 class="solo-lectores">Ataque especial</h2>
@@ -148,7 +151,7 @@
         </tbody>
       </table>
       <button class="boton fin__compartir" type="button">Compartir</button>
-      <p class="fin__continuar"><a href="index.html">Presiona cualquier parte para continuar</a></p>
+      <p class="fin__continuar"><a href="lobby.html">Presiona cualquier parte para continuar</a></p>
     </dialog>
 
     <dialog class="fin fin--victoria" id="fin-victoria" aria-labelledby="titulo-victoria">
@@ -187,7 +190,7 @@
         </tbody>
       </table>
       <button class="boton fin__compartir" type="button">Compartir</button>
-      <p class="fin__continuar"><a href="index.html">Presiona cualquier parte para continuar</a></p>
+      <p class="fin__continuar"><a href="lobby.html">Presiona cualquier parte para continuar</a></p>
     </dialog>
   </main>
 

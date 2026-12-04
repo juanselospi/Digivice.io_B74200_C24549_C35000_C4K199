@@ -41,10 +41,10 @@
    2. Nickname
    -------------------------------------------------------------------------- */
 
-/* El campo y el botón de jugar en una fila, con la etiqueta arriba: el
-   placeholder solo no alcanza, porque desaparece apenas se empieza a
-   escribir. */
-.inicio__nickname {
+/* Cada campo con su botón en una fila (nickname con jugar, código con
+   unirse), con la etiqueta arriba: el placeholder solo no alcanza, porque
+   desaparece apenas se empieza a escribir. */
+.inicio__fila {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: var(--espacio-1) var(--espacio-2);
@@ -53,7 +53,7 @@
   text-align: start;
 }
 
-.inicio__nickname label {
+.inicio__fila label {
   grid-column: 1 / -1;
   font-family: var(--fuente-titulo);
   font-size: var(--texto-chico);
@@ -61,6 +61,27 @@
   color: var(--color-texto-suave);
 }
 
+
+/* El código siempre se ve en mayúsculas, como sale en la sala de espera. */
+.inicio__codigo {
+  text-transform: uppercase;
+}
+
+.inicio__codigo::placeholder {
+  text-transform: none;
+}
+
+/* Errores del servidor. Vacío no ocupa lugar. */
+.inicio__aviso {
+  width: min(24rem, 100%);
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-derrota);
+}
+
+.inicio__aviso:empty {
+  display: none;
+}
 
 /* --------------------------------------------------------------------------
    3. Selección de Digimon
