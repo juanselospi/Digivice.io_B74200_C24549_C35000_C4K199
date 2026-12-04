@@ -71,15 +71,20 @@ export function aplicarIntencion(sala, jugadorId, datos) {
 }
 
 /**
- * Prende el especial del jugador para el siguiente tick.
+ * Valida { dx, dy } (hacia donde apunta) y prende el especial para el siguiente tick.
+ * La direccion se deja midiendo 1. Sin direccion no sale: no hay autolock.
  * @param {Sala} sala Sala del jugador.
  * @param {number} jugadorId Id del jugador.
+ * @param {unknown} datos Lo que mandó el cliente.
  * @returns {Respuesta} { ok: true } o jugada-invalida.
  */
-export function aplicarEspecial(sala, jugadorId) {
+export function aplicarEspecial(sala, jugadorId, datos) {
   const jugador = buscarEnPartida(sala, jugadorId);
-  if (!jugador) return JUGADA_INVALIDA;
-  jugador.intencion.especial = true;
+  const { dx, dy } = /** @type {{dx?: unknown, dy?: unknown}} */ (datos ?? {});
+  if (!jugador || !esDireccion(dx) || !esDireccion(dy)) return JUGADA_INVALIDA;
+  const largo = Math.hypot(dx, dy);
+  if (largo === 0) return JUGADA_INVALIDA;
+  jugador.intencion.especial = { dx: dx / largo, dy: dy / largo };
   return OK;
 }
 
@@ -99,7 +104,7 @@ function frenarDesconectados(sala) {
  * @param {EstadoJuego} estado Estado de la partida.
  */
 function apagarEspeciales(estado) {
-  for (const jugador of estado.jugadores) jugador.intencion.especial = false;
+  for (const jugador of estado.jugadores) jugador.intencion.especial = null;
 }
 
 /**

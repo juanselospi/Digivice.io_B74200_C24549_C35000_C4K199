@@ -1,43 +1,18 @@
 // ataque especial: cobra el costo en hp, crea el proyectil, lo mueve y aplica el impacto.
-// sale hacia donde se esta moviendo el jugador, y si esta quieto hacia el rival mas cercano
+// sale solo hacia donde apunto el jugador (mouse, flechas o joystick). no hay autolock.
 
 import {
   ETAPAS, MAPA, MULTIPLICADOR_ESPECIAL, RADIO_PROYECTIL, VELOCIDAD_PROYECTIL,
 } from './config.js';
 import { aplicarDano } from './eliminacion.js';
 import { nuevoId, registrarEvento } from './estado.js';
-import { direccionHacia, distancia, normalizar } from './geometria.js';
+import { distancia } from './geometria.js';
 import { jugadoresVivos } from './partida.js';
 import { radioJugador } from './progreso.js';
 
 /** @typedef {import('./estado.js').EstadoJuego} EstadoJuego */
 /** @typedef {import('./estado.js').Jugador} Jugador */
 /** @typedef {import('./estado.js').Proyectil} Proyectil */
-
-/**
- * Rival vivo mas cercano al jugador.
- * @param {EstadoJuego} estado Estado de la partida.
- * @param {Jugador} jugador Desde donde se mide.
- * @returns {Jugador|undefined} El mas cercano, o undefined si no queda nadie.
- */
-function rivalMasCercano(estado, jugador) {
-  const rivales = jugadoresVivos(estado).filter((rival) => rival !== jugador);
-  rivales.sort((uno, otro) => distancia(jugador, uno) - distancia(jugador, otro));
-  return rivales[0];
-}
-
-/**
- * Hacia donde sale el proyectil: hacia donde se mueve, o al rival mas cercano si esta quieto.
- * @param {EstadoJuego} estado Estado de la partida.
- * @param {Jugador} jugador Quien lo tira.
- * @returns {{dx: number, dy: number}|null} Direccion, o null si no hay a donde tirarlo.
- */
-function direccionDisparo(estado, jugador) {
-  const { dx, dy } = jugador.intencion;
-  if (dx !== 0 || dy !== 0) return normalizar(dx, dy);
-  const rival = rivalMasCercano(estado, jugador);
-  return rival ? direccionHacia(jugador, rival) : null;
-}
 
 /**
  * Cobra el costo del especial: el porcentaje de su etapa sobre su propio hp.
@@ -73,13 +48,12 @@ function crearProyectil(estado, jugador, direccion, dano) {
 }
 
 /**
- * Tira el especial del jugador si tiene a donde apuntar.
+ * Tira el especial del jugador hacia donde apunto.
  * @param {EstadoJuego} estado Estado de la partida.
  * @param {Jugador} jugador Quien lo tira.
+ * @param {{dx: number, dy: number}} direccion Hacia donde apunto (mide 1).
  */
-function lanzarEspecial(estado, jugador) {
-  const direccion = direccionDisparo(estado, jugador);
-  if (!direccion) return;
+function lanzarEspecial(estado, jugador, direccion) {
   const costo = cobrarCosto(jugador);
   estado.proyectiles.push(crearProyectil(estado, jugador, direccion, costo * MULTIPLICADOR_ESPECIAL));
   registrarEvento(estado, 'especial', jugador.id);
@@ -137,7 +111,8 @@ function actualizarProyectil(estado, proyectil, dt) {
  */
 export function actualizarEspeciales(estado, dt) {
   for (const jugador of jugadoresVivos(estado)) {
-    if (jugador.intencion.especial) lanzarEspecial(estado, jugador);
+    const direccion = jugador.intencion.especial;
+    if (direccion) lanzarEspecial(estado, jugador, direccion);
   }
   estado.proyectiles = estado.proyectiles.filter((proyectil) => actualizarProyectil(estado, proyectil, dt));
 }
