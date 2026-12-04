@@ -31,6 +31,8 @@ import { reconectar } from './reconexion.js';
  * @property {ReturnType<typeof setInterval>|null} intervalo
  * @property {object[]|null} resultados Clasificación de la última partida.
  * @property {number} siguienteId Id del próximo que entre, así no se repiten.
+ * @property {ReturnType<typeof setTimeout>|null} esperaAnfitrion Timeout que le guarda el
+ *   cargo al anfitrión desconectado, null si no hay ninguno corriendo.
  */
 
 /** @typedef {{ ok: boolean, error?: string } & Record<string, unknown>} Respuesta */
@@ -47,6 +49,11 @@ const MAXIMO_JUGADORES = CANTIDAD_JUGADORES;
 const MINIMO_PARA_INICIAR = 2;
 /** Bots de una sala nueva. */
 const BOTS_POR_DEFECTO = 2;
+/**
+ * Milisegundos que se le guarda el cargo al anfitrión si se desconecta. Al cambiar de
+ * página (de la sala al juego y de vuelta) se desconecta un momento y no debe perderlo.
+ */
+const ESPERA_ANFITRION = 5000;
 
 /** Salas abiertas, por código. */
 const salas = new Map();
@@ -176,6 +183,23 @@ function revisarAnfitrion(sala) {
 }
 
 /**
+ * El anfitrión se desconectó: si no vuelve en ESPERA_ANFITRION, el cargo pasa a otro.
+ * Si se vuelve a desconectar, la espera empieza de nuevo.
+ * @param {Servidor} io Servidor de Socket.IO.
+ * @param {Sala} sala Sala del anfitrión.
+ */
+function esperarAnfitrion(io, sala) {
+  clearTimeout(sala.esperaAnfitrion);
+  sala.esperaAnfitrion = setTimeout(() => sinTumbar('espera-anfitrion', () => {
+    sala.esperaAnfitrion = null;
+    if (salas.get(sala.codigo) !== sala) return;
+    const antes = sala.anfitrionId;
+    revisarAnfitrion(sala);
+    if (sala.anfitrionId !== antes) avisarSala(io, sala);
+  }), ESPERA_ANFITRION);
+}
+
+/**
  * Mete al jugador en la sala y en el canal de Socket.IO.
  * @param {Sala} sala Sala a la que entra.
  * @param {Socket} socket Su conexión.
@@ -205,6 +229,7 @@ function crearSala(io, socket, datos) {
   const sala = {
     codigo: crearCodigo(), anfitrionId: 0, jugadores: [], config: { bots: BOTS_POR_DEFECTO },
     fase: 'espera', estado: null, intervalo: null, resultados: null, siguienteId: 0,
+    esperaAnfitrion: null,
   };
   salas.set(sala.codigo, sala);
   const jugador = agregarJugador(sala, socket, nombre);
@@ -227,7 +252,8 @@ function unirse(io, socket, datos) {
   if (sala.fase !== 'espera') return fallo('partida-en-curso');
   if (sala.jugadores.length >= MAXIMO_JUGADORES) return fallo('sala-llena');
   const jugador = agregarJugador(sala, socket, nombre);
-  revisarAnfitrion(sala);
+  // si el anfitrion solo esta cambiando de pagina, se le respeta el cargo
+  if (!sala.esperaAnfitrion) revisarAnfitrion(sala);
   avisarSala(io, sala);
   return { ok: true, token: jugador.token, jugadorId: jugador.id };
 }
@@ -346,7 +372,8 @@ function salir(io, socket) {
 
 /**
  * Se cayó la conexión: el jugador conserva su lugar para reconectar, pero queda
- * como desconectado y quieto. Si era el anfitrión, el cargo pasa a otro conectado.
+ * como desconectado y quieto. Si era el anfitrión y no vuelve pronto, el cargo pasa
+ * a otro conectado.
  * @param {Servidor} io Servidor de Socket.IO.
  * @param {Socket} socket Conexión que se cayó.
  */
@@ -355,7 +382,7 @@ function desconectar(io, socket) {
   if (!actual) return;
   actual.jugador.conectado = false;
   quedarseQuieto(actual.sala, actual.jugador.id);
-  revisarAnfitrion(actual.sala);
+  if (actual.sala.anfitrionId === actual.jugador.id) esperarAnfitrion(io, actual.sala);
   avisarSala(io, actual.sala);
 }
 
