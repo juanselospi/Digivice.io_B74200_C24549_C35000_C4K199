@@ -10,6 +10,13 @@ import { ENVIOS_POR_SEGUNDO } from './config.js';
 const ENTRE_ENVIOS = 1000 / ENVIOS_POR_SEGUNDO;
 
 /**
+ * Hasta dónde se sigue de largo si el siguiente estado llega tarde: 1 es frenar justo
+ * en el último estado, 1.5 es seguir medio paso más en la misma dirección. Así un
+ * atraso de la red no se ve como un frenazo, y si la conexión se cae no se va lejos.
+ */
+const AVANCE_MAXIMO = 1.5;
+
+/**
  * Punto entre dos valores.
  * @param {number} desde Valor de partida.
  * @param {number} hasta Valor de llegada.
@@ -39,24 +46,28 @@ function interpolarLista(anteriores, actuales, avance) {
 }
 
 /**
- * Qué tanto del camino hacia el último estado ya se recorrió.
+ * Qué tanto del camino hacia el último estado ya se recorrió. El camino empieza en el
+ * cuadro que se veía cuando llegó el estado (no en la llegada) y termina cuando toca el
+ * siguiente estado. Si el reloj empezara en la llegada, el rato entre ese cuadro y la
+ * llegada se perdería y en cada estado habría un cuadro lento: eso era el tirón.
+ * @param {number} inicio performance.now() del último cuadro dibujado antes de la llegada.
  * @param {number} llegada performance.now() de cuando llegó el último estado.
  * @param {number} ahora performance.now() del cuadro.
- * @returns {number} De 0 a 1.
+ * @returns {number} De 0 a AVANCE_MAXIMO (más de 1 es seguir de largo).
  */
-export function avanceDesde(llegada, ahora) {
-  return Math.min(1, (ahora - llegada) / ENTRE_ENVIOS);
+export function avanceDesde(inicio, llegada, ahora) {
+  return Math.min(AVANCE_MAXIMO, (ahora - inicio) / (llegada + ENTRE_ENVIOS - inicio));
 }
 
 /**
  * Estado para dibujar entre el que se veía y el que llegó.
  * @param {EstadoJuego|null} anterior Lo que se estaba dibujando cuando llegó el nuevo.
  * @param {EstadoJuego} actual Último estado del servidor.
- * @param {number} avance De 0 a 1, ver avanceDesde.
- * @returns {EstadoJuego} Estado a medio camino (o el actual si ya llegó).
+ * @param {number} avance De 0 a AVANCE_MAXIMO, ver avanceDesde.
+ * @returns {EstadoJuego} Estado a medio camino, o un poco más allá si el siguiente tarda.
  */
 export function interpolarEstado(anterior, actual, avance) {
-  if (!anterior || avance >= 1) return actual;
+  if (!anterior) return actual;
   return {
     ...actual,
     jugadores: interpolarLista(anterior.jugadores, actual.jugadores, avance),
