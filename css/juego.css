@@ -722,3 +722,66 @@
     transform: scale(1.04);
   }
 }
+
+
+/* celular, de pie o acostado
+   la partida ocupa justo la pantalla, sin scroll: se esconde el pie y el HUD
+   se achica para que quede mapa donde jugar. va al final para ganarle al
+   media de compu, que tambien aplica a un celular acostado */
+@media (width < 48rem), (height < 30rem) {
+  body {
+    height: 100dvh;
+  }
+
+  .pie {
+    display: none;
+  }
+
+  .partida {
+    --anillo: 6rem;
+    --ataque: 4.5rem;
+
+    min-height: 0;
+    gap: var(--espacio-1);
+    padding: var(--espacio-2);
+
+    /* la onda del especial (scale 1.7) se salia por la orilla y daba scroll de lado */
+    overflow: hidden;
+  }
+
+  .hud {
+    padding: var(--espacio-1) var(--espacio-2);
+  }
+
+  .digimon__puntaje,
+  .tiempo__reloj {
+    font-size: var(--titulo-2);
+  }
+
+  /* el ataque y el costo del especial ya salen en el boton */
+  .digimon__stat,
+  .ataque__ayuda {
+    display: none;
+  }
+
+  .leaderboard__lista,
+  .ataque__boton {
+    font-size: var(--texto-mini);
+  }
+
+  .leaderboard__lista li:nth-child(n + 4):not([aria-current="true"]) {
+    display: none;
+  }
+
+  .leyenda {
+    bottom: var(--espacio-2);
+    left: var(--espacio-2);
+  }
+}
+
+/* celular acostado: el HUD va en las esquinas como en compu, pero mas angosto */
+@media (height < 30rem) {
+  .leaderboard {
+    width: 12rem;
+  }
+}
