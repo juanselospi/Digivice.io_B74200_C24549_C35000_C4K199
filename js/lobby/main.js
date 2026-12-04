@@ -3,7 +3,7 @@
 // cuando el anfitrion inicia, todos pasan a juego.html, que reconecta con la misma sesion.
 
 import { conectar, mantenerSesion, pedir } from '../conexion.js';
-import { borrarSesion, guardarNombre, leerMarcadores, leerSesion, registrarResultados } from '../sesion.js';
+import { borrarSesion, leerMarcadores, leerSesion, registrarResultados } from '../sesion.js';
 import { avisar, dibujarSala, elemento } from './dibujar.js';
 import { dibujarMarcadores, dibujarResultados } from './marcadores.js';
 
@@ -50,8 +50,6 @@ function recibirSala(lobby, datos) {
   dibujarSala(lobby);
   dibujarResultados(datos.resultados, lobby.jugadorId);
   dibujarMarcadores(registrarResultados(datos.resultados, lobby.jugadorId));
-  const yo = datos.jugadores.find((jugador) => jugador.id === lobby.jugadorId);
-  if (yo) guardarNombre(yo.nombre);
 }
 
 /**

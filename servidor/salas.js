@@ -104,6 +104,21 @@ function limpiarNombre(nombre) {
 }
 
 /**
+ * Si alguien de la sala ya tiene ese nombre, le pone un número al lado (Ana, Ana #2,
+ * Ana #3...) para que se puedan distinguir.
+ * @param {Sala} sala Sala a la que entra.
+ * @param {string} nombre Nombre ya validado.
+ * @returns {string} El nombre, o el nombre con su número si estaba repetido.
+ */
+function nombreSinRepetir(sala, nombre) {
+  const usados = new Set(sala.jugadores.map((jugador) => jugador.nombre));
+  if (!usados.has(nombre)) return nombre;
+  let numero = 2;
+  while (usados.has(`${nombre} #${numero}`)) numero++;
+  return `${nombre} #${numero}`;
+}
+
+/**
  * Busca la sala por código, sin importar mayúsculas ni espacios.
  * @param {unknown} codigo Lo que mandó el cliente.
  * @returns {Sala|undefined} La sala, si existe.
@@ -191,12 +206,13 @@ function esperarAnfitrion(io, sala) {
  * Mete al jugador en la sala y en el canal de Socket.IO.
  * @param {Sala} sala Sala a la que entra.
  * @param {Socket} socket Su conexión.
- * @param {string} nombre Nombre ya validado.
+ * @param {string} nombre Nombre ya validado. Si está repetido en la sala lleva un número.
  * @returns {JugadorSala} Jugador nuevo, con su token.
  */
 function agregarJugador(sala, socket, nombre) {
   const jugador = {
-    id: sala.siguienteId, nombre, token: randomUUID(), socketId: socket.id, conectado: true, esperaRegreso: null,
+    id: sala.siguienteId, nombre: nombreSinRepetir(sala, nombre), token: randomUUID(),
+    socketId: socket.id, conectado: true, esperaRegreso: null,
   };
   sala.siguienteId++;
   sala.jugadores.push(jugador);
