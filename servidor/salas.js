@@ -1,4 +1,4 @@
-// salas del servidor (persona 1): crear, unirse, configurar, iniciar y salir.
+// salas del servidor (persona 1): crear, unirse, iniciar y salir.
 // es el unico archivo que escucha los mensajes de Socket.IO. lo de la partida se lo
 // pasa a partida.js y la reconexion a reconexion.js. ningun mensaje tumba el servidor:
 // los errores siempre vuelven en la respuesta como { ok: false, error }.
@@ -25,7 +25,6 @@ import { reconectar } from './reconexion.js';
  * @property {string} codigo
  * @property {number} anfitrionId
  * @property {JugadorSala[]} jugadores
- * @property {{ bots: number }} config
  * @property {'espera'|'jugando'} fase
  * @property {import('../js/estado.js').EstadoJuego|null} estado
  * @property {ReturnType<typeof setInterval>|null} intervalo
@@ -43,12 +42,10 @@ const LETRAS_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const LARGO_CODIGO = 4;
 /** Largo del nombre, igual que el input de index.html. */
 const NOMBRE = { minimo: 3, maximo: 16 };
-/** Jugadores (humanos y bots) que caben en una sala. */
+/** Jugadores que caben en una sala. */
 const MAXIMO_JUGADORES = CANTIDAD_JUGADORES;
 /** Humanos conectados que hacen falta para iniciar. */
 const MINIMO_PARA_INICIAR = 2;
-/** Bots de una sala nueva. */
-const BOTS_POR_DEFECTO = 2;
 /**
  * Milisegundos que se le guarda el cargo al anfitrión si se desconecta. Al cambiar de
  * página (de la sala al juego y de vuelta) se desconecta un momento y no debe perderlo.
@@ -67,7 +64,6 @@ const MENSAJES = {
   'crear-sala': crearSala,
   unirse,
   reconectar: volverASala,
-  configurar,
   iniciar,
   intencion: mandarIntencion,
   especial: mandarEspecial,
@@ -146,7 +142,6 @@ function datosPublicos(sala) {
     codigo: sala.codigo,
     anfitrionId: sala.anfitrionId,
     jugadores: sala.jugadores.map(({ id, nombre, conectado }) => ({ id, nombre, conectado })),
-    config: { ...sala.config },
     fase: sala.fase,
     resultados: sala.resultados,
   };
@@ -159,15 +154,6 @@ function datosPublicos(sala) {
  */
 function avisarSala(io, sala) {
   io.to(sala.codigo).emit('sala', datosPublicos(sala));
-}
-
-/**
- * Bots que todavía caben con los humanos que hay.
- * @param {Sala} sala Sala a revisar.
- * @returns {number} Máximo de bots.
- */
-function maximoBots(sala) {
-  return MAXIMO_JUGADORES - sala.jugadores.length;
 }
 
 /**
@@ -210,7 +196,6 @@ function agregarJugador(sala, socket, nombre) {
   const jugador = { id: sala.siguienteId, nombre, token: randomUUID(), socketId: socket.id, conectado: true };
   sala.siguienteId++;
   sala.jugadores.push(jugador);
-  sala.config.bots = Math.min(sala.config.bots, maximoBots(sala));
   socket.join(sala.codigo);
   socket.data = { codigo: sala.codigo, jugadorId: jugador.id };
   return jugador;
@@ -227,7 +212,7 @@ function crearSala(io, socket, datos) {
   const nombre = limpiarNombre(datos.nombre);
   if (!nombre || buscarJugador(socket)) return fallo('jugada-invalida');
   const sala = {
-    codigo: crearCodigo(), anfitrionId: 0, jugadores: [], config: { bots: BOTS_POR_DEFECTO },
+    codigo: crearCodigo(), anfitrionId: 0, jugadores: [],
     fase: 'espera', estado: null, intervalo: null, resultados: null, siguienteId: 0,
     esperaAnfitrion: null,
   };
@@ -272,24 +257,6 @@ function volverASala(io, socket, datos) {
   const respuesta = reconectar(sala, socket, datos.token);
   if (respuesta.ok) avisarSala(io, sala);
   return respuesta;
-}
-
-/**
- * Mensaje 'configurar': el anfitrión elige cuántos bots, mientras esperan.
- * @param {Servidor} io Servidor de Socket.IO.
- * @param {Socket} socket Conexión que lo mandó.
- * @param {{ bots?: unknown }} datos Cantidad de bots.
- * @returns {Respuesta} { ok: true } si quedó.
- */
-function configurar(io, socket, datos) {
-  const sala = salaDelAnfitrion(socket);
-  if (!sala) return fallo('no-autorizado');
-  const { bots } = datos;
-  const valido = Number.isInteger(bots) && bots >= 0 && bots <= maximoBots(sala);
-  if (!valido || sala.fase !== 'espera') return fallo('jugada-invalida');
-  sala.config.bots = bots;
-  avisarSala(io, sala);
-  return { ok: true };
 }
 
 /**
