@@ -240,8 +240,8 @@
 }
 
 
-/* configuracion de la partida
-   el anfitrion ve el campo de bots y el boton de iniciar, los demas solo el texto */
+/* la partida
+   el anfitrion ve el boton de iniciar, los demas solo la pista de a quien se espera */
 .lobby__config {
   grid-area: config;
 }
@@ -258,27 +258,6 @@
    anfitrion tambien veian el formulario */
 .lobby__formulario[hidden] {
   display: none;
-}
-
-.lobby__campo {
-  display: grid;
-  gap: var(--espacio-1);
-  margin: 0;
-}
-
-.lobby__campo label {
-  font-family: var(--fuente-titulo);
-  font-weight: 600;
-}
-
-.lobby__campo input {
-  width: 6rem;
-}
-
-.lobby__bots {
-  margin-block: 0 var(--espacio-2);
-  font-family: var(--fuente-titulo);
-  font-weight: 600;
 }
 
 /* deshabilitado mientras no haya 2 conectados, la pista de abajo dice por que */

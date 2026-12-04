@@ -17,7 +17,6 @@ import { CANTIDAD_JUGADORES } from '../config.js';
  * @property {string} codigo
  * @property {number} anfitrionId
  * @property {JugadorPublico[]} jugadores
- * @property {{ bots: number }} config
  * @property {'espera'|'jugando'} fase
  * @property {import('../sesion.js').Resultado[]|null} resultados
  */
@@ -57,11 +56,11 @@ export function crearCelda(tipo, texto, clases = '') {
 }
 
 /**
- * Cantidad con su palabra en singular o plural: 1 bot, 2 bots.
+ * Cantidad con su palabra en singular o plural: 1 jugador, 2 jugadores.
  * @param {number} cantidad Cuantos hay.
  * @param {string} singular Palabra para 1.
  * @param {string} plural Palabra para los demas.
- * @returns {string} Por ejemplo "1 bot".
+ * @returns {string} Por ejemplo "1 jugador".
  */
 function contar(cantidad, singular, plural) {
   return `${cantidad} ${cantidad === 1 ? singular : plural}`;
@@ -88,17 +87,15 @@ function dibujarEncabezado(sala) {
 }
 
 /**
- * Barra de cupo: humanos mas bots, de los 6 lugares.
+ * Barra de cupo: cuantos de los 6 lugares estan ocupados.
  * @param {DatosSala} sala Sala recibida.
  */
 function dibujarCupo(sala) {
-  const humanos = sala.jugadores.length;
-  const ocupados = humanos + sala.config.bots;
+  const ocupados = sala.jugadores.length;
   const cupo = /** @type {HTMLMeterElement} */ (elemento('cupo'));
   cupo.value = ocupados;
   cupo.textContent = `${ocupados} de ${CANTIDAD_JUGADORES}`;
-  const detalle = `${contar(humanos, 'persona', 'personas')} y ${contar(sala.config.bots, 'bot', 'bots')}`;
-  elemento('cupo-texto').textContent = `${ocupados} de ${CANTIDAD_JUGADORES} lugares (${detalle})`;
+  elemento('cupo-texto').textContent = `${ocupados} de ${CANTIDAD_JUGADORES} lugares`;
 }
 
 /**
@@ -147,26 +144,13 @@ function pistaConfig(lobby, esAnfitrion) {
 }
 
 /**
- * Campo de bots del anfitrion. No se le cambia el valor mientras lo esta escribiendo.
- * @param {DatosSala} sala Sala recibida.
- */
-function dibujarCampoBots(sala) {
-  const campo = /** @type {HTMLInputElement} */ (elemento('bots'));
-  campo.max = String(CANTIDAD_JUGADORES - sala.jugadores.length);
-  if (document.activeElement !== campo) campo.value = String(sala.config.bots);
-}
-
-/**
- * Configuracion de la partida: el anfitrion ve el formulario y el boton de iniciar,
- * los demas solo ven cuantos bots hay.
+ * Tarjeta de la partida: el anfitrion ve el boton de iniciar, los demas solo la pista
+ * que dice a quien se espera.
  * @param {Lobby} lobby Estado de la pagina.
  */
 function dibujarConfig(lobby) {
   const esAnfitrion = lobby.sala.anfitrionId === lobby.jugadorId;
   elemento('config').hidden = !esAnfitrion;
-  elemento('config-texto').hidden = esAnfitrion;
-  elemento('config-texto').textContent = `Bots: ${lobby.sala.config.bots}`;
-  dibujarCampoBots(lobby.sala);
   /** @type {HTMLButtonElement} */ (elemento('iniciar')).disabled = conectados(lobby.sala) < MINIMO_PARA_INICIAR;
   elemento('config-pista').textContent = pistaConfig(lobby, esAnfitrion);
 }

@@ -13,13 +13,12 @@ const NUMERO = new Intl.NumberFormat('es-CR');
 const FECHA = new Intl.DateTimeFormat('es-CR', { dateStyle: 'medium' });
 
 /**
- * Nombre con lo que hace falta para reconocerlo en la tabla.
+ * Nombre como sale en la tabla, con (tú) si es el de esta pestaña.
  * @param {Resultado} fila Fila de resultados.
  * @param {number} jugadorId Id del jugador de esta pestaña.
- * @returns {string} Nombre con (tú) o (bot).
+ * @returns {string} Nombre para la tabla.
  */
 function nombreEnTabla(fila, jugadorId) {
-  if (fila.esBot) return `${fila.nombre} (bot)`;
   return fila.id === jugadorId ? `${fila.nombre} (tú)` : fila.nombre;
 }
 
@@ -32,7 +31,7 @@ function nombreEnTabla(fila, jugadorId) {
  */
 function filaResultado(fila, indice, jugadorId) {
   const tr = document.createElement('tr');
-  if (fila.id === jugadorId && !fila.esBot) tr.setAttribute('aria-current', 'true');
+  if (fila.id === jugadorId) tr.setAttribute('aria-current', 'true');
   tr.append(
     crearCelda('td', `${indice + 1}`),
     crearCelda('th', nombreEnTabla(fila, jugadorId)),
