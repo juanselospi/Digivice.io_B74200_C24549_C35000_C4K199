@@ -9,7 +9,9 @@ CI-0137 - Desarrollo de Web
 Profesora: Mariana Núñez Arguedas
 
 **Sitio publicado:** [https://juanselospi.github.io/Digivice.io_B74200_C24549_C35000_C4K199/](https://juanselospi.github.io/Digivice.io_B74200_C24549_C35000_C4K199/)  
-**Validación W3C:** [docs/validacion](docs/validacion/README.md)
+**Validación W3C:** [docs/validacion](docs/validacion/README.md)  
+**Cómo correrlo y jugar:** [9. Servidor y cómo jugar](#9-servidor-y-cómo-jugar)  
+**Demo del Arcade Day:** [10. Guion de la demo](#10-guion-de-la-demo)
 
 **Estudiantes:**
 - Jeferson Marín C24549
@@ -43,7 +45,7 @@ Cuando dos Digimon colisionan, ambos se hacen daño continuamente mientras perma
 
 **5\. Ataque especial**
 
-El jugador puede utilizar un ataque especial a distancia presionando la barra espaciadora, este ataque permite causar daño sin necesidad de entrar en contacto directo con otro jugador, pero utilizarlo consume parte de sus propios puntos de vida, el costo del ataque especial aumenta según la evolución del Digimon, siendo de 4 % en evolución 1, 8 % en evolución 2 y 12 % en evolución 3\. Esta mecánica busca generar una decisión de riesgo y recompensa, ya que permite atacar desde una posición más segura, pero a cambio el jugador sacrifica parte de su propia vida y tamaño.
+El jugador puede utilizar un ataque especial a distancia presionando la barra espaciadora, este ataque permite causar daño sin necesidad de entrar en contacto directo con otro jugador, pero utilizarlo consume parte de sus propios puntos de vida, el costo del ataque especial aumenta según la evolución del Digimon, siendo de 4 % en evolución 1, 8 % en evolución 2 y 12 % en evolución 3\. El ataque sale hacia donde apunta el mouse o, si el Digimon se está moviendo con las flechas o el joystick, hacia donde se mueve, sin apuntado automático. Esta mecánica busca generar una decisión de riesgo y recompensa, ya que permite atacar desde una posición más segura, pero a cambio el jugador sacrifica parte de su propia vida y tamaño.
 
 **6\. Eliminación**
 
@@ -134,36 +136,135 @@ Esta entrega es solo HTML. El CSS y el JS vienen en las siguientes.
 
 ## 8\. JavaScript del juego
 
-Todo el JS está en `js/` y se carga desde `juego.html` como módulo (`<script type="module" src="js/main.js" async>`).
-Por ser módulo, la página no abre con doble clic (`file://`); hay que servirla, por ejemplo con `python3 -m http.server` o Live Server de VS Code.
-Se puede probar con `juego.html?nickname=TuNombre`.
+Todo el JS está en `js/` y se carga como módulo, así que la página no abre con doble clic (`file://`); hay que servirla con `npm start` (ver la [sección 9](#9-servidor-y-cómo-jugar)).
+
+La partida corre **en el servidor**. El navegador solo manda lo que quiere hacer el jugador (hacia dónde se mueve y el especial) y dibuja el estado que le llega. Los archivos de lógica no tocan el DOM, por eso el servidor (`servidor/partida.js`) los importa tal cual.
+
+### Lógica (la corre el servidor)
 
 | Archivo | Qué hace |
 | :---- | :---- |
-| `js/config.js` | Constantes de las reglas (etapas 8/12/16 % y 4/8/12 %, duración, mapa, zona). |
-| `js/estado.js` | `crearEstadoInicial()`, los `@typedef` de todos los tipos y ayudas (`registrarEvento`, `jugadorLocal`, `nuevoId`). |
-| `js/entrada.js` | Flechas/WASD, espacio, tap en el mapa y el botón del especial. Se guarda en `estado.entrada`. |
+| `js/config.js` | Constantes de las reglas (etapas 8/12/16 % y 4/8/12 %, duración, mapa, zona, envíos por segundo). |
+| `js/estado.js` | `crearEstadoInicial(humanos)`, los `@typedef` de todos los tipos y ayudas (`registrarEvento`, `jugadorLocal`, `nuevoId`). |
+| `js/logica.js` | `PASOS_LOGICA`: la lista de pasos que corre el servidor en cada tick, en orden. |
 | `js/partida.js` | Reloj, fin de partida (tiempo agotado o un solo vivo), ganador y `clasificacion()` para las tablas. |
-| `js/main.js` | Setup con `addEventListener` y el loop con `requestAnimationFrame`. |
-| `js/geometria.js` | Distancias, direcciones y puntos al azar dentro de un circulo. |
-| `js/progreso.js` | `radioJugador()` (tamaño segun el hp), puntaje y barra de evolucion. |
+| `js/geometria.js` | Distancias, direcciones y puntos al azar dentro de un círculo. |
+| `js/progreso.js` | `radioJugador()` (tamaño según el hp), puntaje y barra de evolución. |
 | `js/orbes.js` | Orbes que salen dentro de la zona segura y se recogen al tocarlos. |
-| `js/movimiento.js` | Mueve a cada jugador segun su `intencion` sin salirse del mapa. |
-| `js/bots.js` | IA de los bots: vuelven a la zona, huyen, persiguen o van por orbes. |
+| `js/movimiento.js` | Mueve a cada jugador según su `intencion` sin salirse del mapa. |
+| `js/zona.js` | La zona segura se cierra por escalones y hace daño a quien quede afuera. |
+| `js/combate.js` | Daño por contacto entre dos Digimon, según la etapa del que pega. |
+| `js/especial.js` | Ataque especial: cobra el HP, crea el proyectil, lo mueve y aplica el impacto. |
+| `js/eliminacion.js` | Todo el daño pasa por `aplicarDano`: eliminaciones, contador del atacante y eventos. |
+| `js/paquete.js` | Lo que viaja por el socket: el servidor empaqueta el estado (redondeado y con solo los orbes que cambiaron) y el cliente lo vuelve a armar. |
+
+### Cliente (corre en el navegador)
+
+| Archivo | Qué hace |
+| :---- | :---- |
+| `js/inicio.js` | `index.html`: crear sala o unirse con código, con los errores del servidor. |
+| `js/conexion.js` | Abre el socket, manda mensajes esperando la respuesta y reconecta después de cada corte. |
+| `js/sesion.js` | La sesión de la sala en `sessionStorage` (una por pestaña) y el nombre y los mejores marcadores en `localStorage`. |
+| `js/lobby/main.js` | `lobby.html`: redibuja la sala con cada mensaje `sala`, iniciar (anfitrión) y salir. |
+| `js/lobby/dibujar.js` | Dibuja la sala de espera: jugadores, cupo y configuración. |
+| `js/lobby/marcadores.js` | Resultados de la última partida y mejores marcadores. |
+| `js/main.js` | `juego.html`: vuelve a la sala con la sesión, recibe cada estado y lo dibuja con `requestAnimationFrame`. |
+| `js/entrada.js` | Flechas/WASD, espacio, mouse para apuntar, tap en el mapa y el botón del especial. Los manda al servidor con `intencion` y `especial` (con hacia dónde apunta). |
+| `js/interpolacion.js` | El servidor manda 15 estados por segundo; entre uno y otro dibuja a los Digimon a medio camino para que no se vean a saltos. |
 | `js/vista/mapa.js` | Canvas: zona, cuadrícula, orbes, proyectiles y Digimon según su etapa, con la cámara siguiendo al jugador. |
-| `js/vista/hud.js` | Tu Digimon (puntaje, etapa, aro de evolución, ataque y especial), reloj, cierre de la zona y leaderboard. |
-| `js/vista/fin.js` | Llena y abre con `showModal()` el modal de derrota (apenas te eliminan) o de victoria (al terminar). |
+| `js/vista/hud.js` | Tu Digimon (puntaje, etapa, aro de evolución, ataque y especial), reloj, cierre de la zona y leaderboard (una fila por jugador). |
+| `js/vista/fin.js` | Modal de derrota (apenas te eliminan) o de victoria (al terminar). "Continuar" vuelve a la sala de espera. |
 | `js/vista/feedback.js` | Convierte `estado.eventos` en sonidos, flash de daño, brillo al evolucionar, aro del especial y avisos cortos. |
 
 ### Reglas para sumar un módulo
 
 - Hay **un solo objeto `estado`** (ver `EstadoJuego` en `estado.js`). Nada de variables globales sueltas con datos de la partida.
-- Los módulos de **lógica** exportan una función `(estado, dt) => void` que solo cambia el estado y nunca toca el DOM.
+- Los módulos de **lógica** exportan una función `(estado, dt) => void` que solo cambia el estado y nunca toca el DOM. Se agregan en su lugar de `PASOS_LOGICA` en `logica.js`.
 - Los módulos de **vista** exportan una función `crearVista...(elementos)` que recibe los elementos de la página y devuelve el paso `(estado) => void`, que solo lee el estado y dibuja. Se agregan en `crearPasosVista()` de `main.js`.
-- Para conectarlo, se importa en `main.js` y se agrega en su lugar de `PASOS_LOGICA` o de `crearPasosVista()` (ya hay un comentario por persona).
-- Cada jugador tiene su `intencion` (`dx`, `dy`, `especial`): la del local la llena `entrada.js` y la de los bots la llena `bots.js`. El movimiento y el especial leen solo `jugador.intencion`.
-- Para la realimentación se usa `registrarEvento(estado, 'golpe', jugadorId, otroId)`. Los eventos se borran al empezar cada cuadro, así `feedback.js` ve cada uno una sola vez.
+- Cada jugador tiene su `intencion` (`dx`, `dy` y `especial`, que es hacia dónde lo lanza o `null`): llega por el socket y la guarda `servidor/partida.js`. El movimiento y el especial leen solo `jugador.intencion`.
+- Para la realimentación se usa `registrarEvento(estado, 'golpe', jugadorId, otroId)`. El servidor junta los eventos de los ticks que no mandó y el cliente se los pasa una sola vez a las vistas, así `feedback.js` ve cada uno una vez.
 - Los ids nuevos de orbes y proyectiles salen de `nuevoId(estado)`.
 - Cuando alguien queda eliminado: `vivo = false`, `hp = 0` y `eliminadoEn = tiempoTranscurrido(estado)`, para que la clasificación salga bien.
 - Las constantes nuevas van en `config.js`, en la sección que corresponde.
 - Antes de cada PR: `npm install` (una vez) y `npm run lint:js`, que tiene que pasar sin errores.
+
+## 9\. Servidor y cómo jugar
+
+El multijugador corre en un servidor de Node: Express sirve las páginas y Socket.IO lleva los mensajes de las salas en tiempo real. El servidor es el que manda: corre la partida y les envía el estado a todos los jugadores de la sala. GitHub Pages solo puede mostrar las páginas, no correr el servidor.
+
+### Instalar (una vez)
+
+1. Tener Node 22 o más nuevo (`node -v`; se probó con Node 24). Si el de la distribución es más viejo, se puede instalar con [nvm](https://github.com/nvm-sh/nvm): `nvm install 24`.
+2. En la carpeta del repo:
+
+   ```bash
+   npm install
+   ```
+
+### Correr el servidor
+
+```bash
+npm start
+```
+
+Al arrancar imprime a dónde entrar, por ejemplo:
+
+```text
+Digivice.io en http://localhost:3000
+En la red local: http://192.168.1.20:3000
+```
+
+- Se detiene con `Ctrl+C`.
+- `npm run dev` hace lo mismo, pero se reinicia solo cada vez que se guarda un archivo del servidor.
+- Para usar otro puerto (Linux o macOS): `PORT=4000 npm start`. Si el 3000 está ocupado, el servidor lo dice.
+
+### Jugar
+
+1. Abrir la dirección que imprimió el servidor.
+2. Un jugador crea la sala y les pasa el código de 4 letras a los demás. Queda como anfitrión.
+3. Los demás entran con ese código. Caben 6 por sala.
+4. El anfitrión inicia la partida. Hacen falta al menos 2 jugadores conectados.
+5. Si alguien se desconecta, conserva su lugar y puede volver a entrar (también si recarga la página). Si el que se fue era el anfitrión y no vuelve en 5 segundos, el cargo pasa a otro jugador conectado. Si no vuelve en 30 segundos sale de la sala y deja libre su lugar; a media partida se le guarda hasta que termine.
+6. Al terminar, cada uno ve su modal de fin y con "Continuar" vuelve a la sala de espera, donde salen los resultados.
+
+### En la red local
+
+- Todas las compus tienen que estar en la misma red. Los demás entran con la dirección **"En la red local"**, no con `localhost` (que en cada compu es ella misma).
+- Si desde otra compu no carga:
+  - El firewall de la compu que corre el servidor tiene que dejar entrar al puerto 3000. En Linux con ufw: `sudo ufw allow 3000/tcp`. En Windows, la primera vez que se corre Node pregunta: hay que permitirlo en redes privadas.
+  - Muchas redes wifi (como las de la universidad) no dejan que las compus se conecten entre sí. Plan B: un hotspot desde un celular, o varias ventanas en la misma compu.
+- Para probar varios jugadores en una sola compu: dos navegadores distintos, o uno normal y otro en incógnito.
+
+### Archivos del servidor
+
+| Archivo | Qué hace |
+| :---- | :---- |
+| `servidor.js` | Arranca Express y Socket.IO e imprime las direcciones. Solo sirve las páginas, `css/`, `js/` y `assets/`: lo demás (`servidor/`, `package.json`, `node_modules/`) da 404. |
+| `servidor/salas.js` | Crear sala, unirse, iniciar, salir y desconexiones. Es el único que escucha los mensajes de Socket.IO. Los errores vuelven en la respuesta del mensaje (`sala-inexistente`, `sala-llena`, `partida-en-curso`, `no-autorizado`, `jugada-invalida`) y nunca tumban el servidor. |
+| `servidor/partida.js` | El loop de la partida: corre la lógica de `js/` y les manda el estado a todos los de la sala. |
+| `servidor/reconexion.js` | Le devuelve su lugar a quien se reconecta con su token, y saca de la sala a quien no vuelve en 30 segundos (así no quedan jugadores fantasma ni salas vacías). |
+
+`npm run lint:js` revisa `js/` y también el servidor (`servidor.js` y `servidor/`), con las mismas reglas.
+
+## 10\. Guion de la demo
+
+Para el Arcade Day. Dura unos 5 minutos y hacen falta dos jugadores: dos compus, o en una sola compu un navegador normal y otro en incógnito.
+
+### Antes de empezar
+
+1. En la compu del servidor: `npm install` (si no se ha hecho) y `npm start`. Anotar la dirección **"En la red local"**.
+2. Abrir esa dirección en las dos compus. Si desde la otra compu no carga, usar el plan B de la [sección 9](#en-la-red-local): un hotspot desde un celular o dos ventanas en la misma compu.
+
+### Pasos
+
+| # | Quién | Qué hace | Qué se muestra |
+| :---- | :---- | :---- | :---- |
+| 1 | Jugador A | Escribe su nickname y le da al botón de jugar (crear sala). | La sala de espera con el código de 4 letras. A es el anfitrión. |
+| 2 | Jugador B | Escribe su nickname y el código, y le da a "Unirse". | B aparece en la sala de A al instante, sin recargar. |
+| 3 | Jugador A | Le da a "Iniciar partida". | Solo el anfitrión puede iniciar. Los dos pasan al juego al mismo tiempo. |
+| 4 | Los dos | Se mueven (flechas, WASD o tap), recogen orbes y lanzan el especial (espacio). | Los dos ven la misma partida: es el servidor el que la corre. Leaderboard, reloj y zona cambian en vivo. |
+| 5 | Jugador B | Recarga la página (o apaga el wifi unos segundos). | Mientras no está, su Digimon se queda quieto. Al volver sigue en la misma partida, con su puntaje. |
+| 6 | Los dos | Juegan hasta el final. La partida dura 5 minutos, o termina antes si queda uno solo. | Modal de victoria o de derrota con la tabla de la partida. |
+| 7 | Los dos | Le dan a "Continuar". | Vuelven a la sala de espera, con los resultados de la partida y los mejores marcadores. A sigue siendo el anfitrión. |
+
+Al final se deja la sala abierta y se pasa el código para que la clase juegue (caben 6 por sala).

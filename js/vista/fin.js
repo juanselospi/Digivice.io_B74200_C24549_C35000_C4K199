@@ -1,6 +1,8 @@
 // vista del fin de partida: llena el modal de victoria o de derrota y lo abre con showModal().
 // la derrota sale apenas eliminan al jugador local, aunque los demas sigan jugando atras.
-// la victoria sale cuando termina la partida y el ganador es el local. se abre uno solo.
+// la victoria sale cuando termina la partida y el ganador es el local.
+// "continuar" vuelve a la sala de espera. si la partida sigue, cierra el modal y deja mirar,
+// y cuando termina se vuelve a abrir con la tabla final.
 
 import { ETAPAS } from '../config.js';
 import { jugadorLocal } from '../estado.js';
@@ -13,10 +15,11 @@ import { rutaSprite } from './mapa.js';
 /** @typedef {'victoria'|'derrota'} Resultado */
 
 /**
- * Los dos modales y si ya se abrió alguno. Es de la vista, no de la partida.
+ * Los dos modales y cuándo se abrió alguno. Es de la vista, no de la partida.
  * @typedef {object} VistaFin
  * @property {Record<Resultado, HTMLDialogElement>} modales Modal de cada resultado.
- * @property {boolean} abierto Si ya se mostró el fin.
+ * @property {EstadoJuego['fase']|null} mostradoEn Fase en que se abrió el fin, null si todavía no.
+ * @property {boolean} terminada Si la partida ya terminó para todos.
  */
 
 /**
@@ -138,20 +141,38 @@ function llenarVictoria(modal, estado) {
 }
 
 /**
- * Si ya terminó para el jugador local, llena el modal que toca y lo abre.
- * @param {VistaFin} vista Modales y si ya se abrió alguno.
+ * Si ya terminó para el jugador local, llena el modal que toca y lo abre. Se abre una vez
+ * al eliminarlo y otra al terminar la partida, para que vea la tabla final.
+ * @param {VistaFin} vista Modales y cuándo se abrió alguno.
  * @param {EstadoJuego} estado Estado de la partida.
  */
 function mostrarFin(vista, estado) {
+  vista.terminada = estado.fase === 'terminada';
   const resultado = resultadoLocal(estado);
-  if (vista.abierto || !resultado) return;
+  if (!resultado || vista.mostradoEn === estado.fase) return;
   const modal = vista.modales[resultado];
   if (resultado === 'victoria') llenarVictoria(modal, estado);
   else llenarDerrota(modal, estado);
   llenarSprite(modal, jugadorLocal(estado));
   llenarTabla(modal, estado);
-  modal.showModal();
-  vista.abierto = true;
+  if (!modal.open) modal.showModal();
+  vista.mostradoEn = estado.fase;
+}
+
+/**
+ * "Continuar" es un enlace a la sala de espera. Si al jugador lo eliminaron pero los
+ * demás siguen jugando, la sala lo mandaría de vuelta al juego, así que mejor se
+ * cierra el modal y se queda mirando hasta que termine.
+ * @param {VistaFin} vista Modales y si ya terminó la partida.
+ */
+function escucharContinuar(vista) {
+  for (const modal of Object.values(vista.modales)) {
+    modal.querySelector('.fin__continuar a').addEventListener('click', (evento) => {
+      if (vista.terminada) return;
+      evento.preventDefault();
+      modal.close();
+    });
+  }
 }
 
 /**
@@ -165,7 +186,9 @@ export function crearVistaFin(documento) {
       victoria: /** @type {HTMLDialogElement} */ (documento.getElementById('fin-victoria')),
       derrota: /** @type {HTMLDialogElement} */ (documento.getElementById('fin-derrota')),
     },
-    abierto: false,
+    mostradoEn: null,
+    terminada: false,
   };
+  escucharContinuar(vista);
   return (estado) => mostrarFin(vista, estado);
 }

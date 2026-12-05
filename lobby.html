@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- pagina de lobby -->
-<!-- los nombres y numeros son de ejemplo, el JS los llena despues -->
+<!-- la sala se llena en tiempo real con js/lobby/main.js, lo que esta escrito es lo que se ve mientras conecta -->
 <html lang="es">
 <head>
   <meta charset="utf-8">
@@ -23,41 +23,76 @@
     <a class="encabezado__logo" href="index.html">
       <img src="assets/logo/rebranding.png" alt="Digivice.io, volver al inicio" width="160" height="32">
     </a>
-    <p class="encabezado__dato">Sala ABC123</p>
-    <p class="encabezado__dato encabezado__dato--suave">3 de 6 jugadores</p>
-    <a class="boton boton--borde" href="index.html">Salir de la sala</a>
+    <p class="encabezado__dato">Sala <span id="sala-codigo">----</span></p>
+    <p class="encabezado__dato encabezado__dato--suave" id="sala-ocupacion">Conectando…</p>
+    <!-- sin js funciona como enlace al inicio, con js tambien avisa al servidor que se va -->
+    <a class="boton boton--borde" href="index.html" id="salir">Salir de la sesión</a>
   </header>
 
   <main class="lobby">
     <h1>Sala de espera</h1>
 
-    <section class="lobby__tiempo">
-      <h2>Tiempo para iniciar partida</h2>
-      <p><time datetime="PT59S">00:59</time></p>
+    <section class="lobby__codigo">
+      <h2>Código de la sala</h2>
+      <p id="codigo-grande">----</p>
+      <p class="lobby__pista">Pásale este código a los demás para que entren desde el inicio.</p>
     </section>
 
+    <!-- mensajes de conexion y errores del servidor, el lector de pantalla los lee solo -->
+    <p class="lobby__aviso" id="aviso" role="status" aria-live="polite">Conectando con el servidor…</p>
+
     <section class="tarjeta lobby__jugadores">
-      <h2>Jugadores conectados</h2>
+      <h2>Jugadores</h2>
       <p class="lobby__cupo">
         <label for="cupo">Cupo de la sala</label>
-        <meter id="cupo" min="0" max="6" low="2" optimum="6" value="3">3 de 6</meter>
-        3 de 6 jugadores, mínimo 2 para empezar
+        <meter id="cupo" min="0" max="6" low="2" optimum="6" value="0">0 de 6</meter>
+        <span id="cupo-texto">0 de 6 lugares</span>
       </p>
       <table>
         <caption>Jugadores en la sala</caption>
         <thead>
           <tr>
             <th scope="col">Jugador</th>
-            <th scope="col">Digimon</th>
+            <th scope="col">Rol</th>
             <th scope="col">Estado</th>
           </tr>
         </thead>
-        <tbody>
-          <tr aria-current="true"><th scope="row">Nickname (tú)</th><td>Agumon</td><td class="estado estado--listo">Listo</td></tr>
-          <tr><th scope="row">Bot_1</th><td>Agumon</td><td class="estado estado--listo">Listo</td></tr>
-          <tr><th scope="row">Bot_2</th><td>Gabumon</td><td class="estado estado--esperando">Esperando</td></tr>
+        <tbody id="lista-jugadores">
+          <tr><td colspan="3">Esperando a la sala…</td></tr>
         </tbody>
       </table>
+    </section>
+
+    <section class="tarjeta lobby__config">
+      <h2>Partida</h2>
+      <!-- el boton de iniciar solo lo ve el anfitrion, los demas solo ven la pista -->
+      <form class="lobby__formulario" id="config" hidden>
+        <button class="boton" type="submit" id="iniciar">Iniciar partida</button>
+      </form>
+      <p class="lobby__pista" id="config-pista">Solo el anfitrión puede iniciar la partida.</p>
+    </section>
+
+    <section class="tarjeta lobby__resultados" id="resultados" hidden>
+      <h2>Última partida</h2>
+      <table>
+        <caption>Clasificación final, el primero es el ganador</caption>
+        <thead>
+          <tr>
+            <th scope="col">Puesto</th>
+            <th scope="col">Jugador</th>
+            <th scope="col">Puntaje</th>
+            <th scope="col">Etapa</th>
+            <th scope="col">Eliminaciones</th>
+          </tr>
+        </thead>
+        <tbody id="lista-resultados"></tbody>
+      </table>
+    </section>
+
+    <section class="tarjeta lobby__marcadores">
+      <h2>Tus mejores marcadores</h2>
+      <ol class="marcadores" id="lista-marcadores"></ol>
+      <p class="lobby__pista" id="sin-marcadores">Todavía no has jugado en este navegador.</p>
     </section>
 
     <section class="tarjeta lobby__controles">
@@ -88,11 +123,6 @@
         </form>
       </dialog>
     </section>
-
-    <p class="lobby__acciones">
-      <button class="boton" type="button">Estoy listo</button>
-      <a class="boton boton--borde" href="juego.html">Entrar a la partida</a>
-    </p>
   </main>
 
   <!-- footer corto de partida -->
@@ -105,5 +135,7 @@
       </ul>
     </nav>
   </footer>
+
+  <script type="module" src="js/lobby/main.js" async></script>
 </body>
 </html>

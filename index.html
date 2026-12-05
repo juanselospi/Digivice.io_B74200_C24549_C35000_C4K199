@@ -39,16 +39,27 @@
   <main class="inicio">
     <h1 class="inicio__logo"><img src="assets/logo/rebranding.png" alt="Digivice.io" width="478" height="95"></h1>
 
-    <!-- todo el inicio es un solo formulario.
-         como todavia no hay javascript al enviarlo manda los datos a lobby.html por la URL y así el flujo ya funciona. -->
-    <form class="inicio__formulario" action="lobby.html" method="get">
-      <p class="inicio__nickname">
+    <!-- todo el inicio es un solo formulario. js/inicio.js le pide al servidor crear la sala
+         o unirse con el codigo, y si sale bien pasa a lobby.html -->
+    <form class="inicio__formulario" id="inicio" action="lobby.html" method="get">
+      <p class="inicio__fila">
         <label for="nickname">Nickname</label>
         <input class="campo" type="text" id="nickname" name="nickname" placeholder="Nickname"
                required minlength="3" maxlength="16" autocomplete="nickname">
-        <!-- el boton es solo el icono de play, el alt le da el nombre "Jugar" -->
-        <button class="boton inicio__jugar" type="submit"><img src="assets/button/play.svg" alt="Jugar" width="10" height="12"></button>
+        <!-- el boton es solo el icono de play, el alt le da el nombre "Crear sala" -->
+        <button class="boton inicio__jugar" type="submit" name="accion" value="crear"><img src="assets/button/play.svg" alt="Crear sala" width="10" height="12"></button>
       </p>
+
+      <!-- para entrar a la sala de otro con el codigo que sale en su sala de espera -->
+      <p class="inicio__fila">
+        <label for="codigo">¿Tienes un código? Únete a esa sala</label>
+        <input class="campo inicio__codigo" type="text" id="codigo" name="codigo" placeholder="Código"
+               maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button class="boton boton--borde" type="submit" name="accion" value="unirse">Unirse</button>
+      </p>
+
+      <!-- errores del servidor (sala llena, codigo que no existe...). vacio no se ve -->
+      <p class="inicio__aviso" id="aviso" role="status"></p>
 
       <fieldset class="selector">
         <legend class="selector__titulo">Elegir digimon</legend>
@@ -90,5 +101,7 @@
       </ul>
     </nav>
   </footer>
+
+  <script type="module" src="js/inicio.js" async></script>
 </body>
 </html>

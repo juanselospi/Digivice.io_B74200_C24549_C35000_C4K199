@@ -232,7 +232,7 @@
   }
 }
 
-/* compu */
+/* compu: las secciones y los valores en dos columnas */
 @media (width >= 48rem) {
   .acerca {
     grid-template-columns: repeat(2, minmax(0, 1fr));

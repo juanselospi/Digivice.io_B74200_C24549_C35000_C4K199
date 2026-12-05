@@ -2,26 +2,26 @@
 // la logica recibe (estado, dt) y solo cambia el estado, la vista solo lo lee y dibuja.
 
 import {
-  CANTIDAD_JUGADORES, DURACION_PARTIDA, HP_INICIAL, MAPA, NOMBRES_BOTS,
+  DURACION_PARTIDA, HP_INICIAL, MAPA,
   RADIO_APARICION, RADIO_ZONA_INICIAL, TIPOS_DATA, TIPO_JUGADOR_LOCAL,
 } from './config.js';
 
 /** @typedef {'data'|'vaccine'|'virus'|'free'} TipoData */
 
 /**
- * Lo que un jugador quiere hacer en este cuadro. El local la llena con el teclado
- * o el tap, los bots con su IA.
+ * Lo que un jugador quiere hacer en este cuadro. La manda su navegador por el
+ * socket (teclado, mouse o tap) y el servidor la guarda.
  * @typedef {object} Intencion
  * @property {number} dx Dirección horizontal, de -1 a 1.
  * @property {number} dy Dirección vertical, de -1 a 1.
- * @property {boolean} especial Si quiere lanzar el ataque especial en este cuadro.
+ * @property {{dx: number, dy: number}|null} especial Hacia dónde quiere lanzar el
+ *   ataque especial en este cuadro (mide 1), o null si no lo lanza.
  */
 
 /**
  * @typedef {object} Jugador
  * @property {number} id
  * @property {string} nombre Nickname que sale en el leaderboard.
- * @property {boolean} esBot
  * @property {number} x
  * @property {number} y
  * @property {number} hp Puntos de vida, también es el puntaje.
@@ -78,7 +78,7 @@ import {
  * @property {Jugador[]} jugadores
  * @property {Orbe[]} orbes
  * @property {Proyectil[]} proyectiles
- * @property {number} jugadorLocalId Id del jugador de este dispositivo.
+ * @property {number|null} jugadorLocalId Id del jugador de este dispositivo, lo pone cada cliente.
  * @property {Intencion} entrada Lo que está tocando el jugador local (teclado/tap).
  * @property {Evento[]} eventos
  * @property {number|null} ganadorId
@@ -86,20 +86,28 @@ import {
  */
 
 /**
+ * Persona que entra a la partida desde la sala.
+ * @typedef {object} Humano
+ * @property {number} id El mismo jugadorId que le dio la sala.
+ * @property {string} nombre
+ */
+
+/**
  * Crea una intención quieta, sin moverse ni atacar.
  * @returns {Intencion} Intención en cero.
  */
 export function crearIntencion() {
-  return { dx: 0, dy: 0, especial: false };
+  return { dx: 0, dy: 0, especial: null };
 }
 
 /**
  * Calcula dónde aparece un jugador, repartidos en círculo alrededor del centro.
  * @param {number} indice Posición del jugador en la lista.
+ * @param {number} total Cuántos jugadores hay.
  * @returns {{x: number, y: number}} Coordenadas de aparición.
  */
-function posicionInicial(indice) {
-  const angulo = (indice / CANTIDAD_JUGADORES) * Math.PI * 2;
+function posicionInicial(indice, total) {
+  const angulo = (indice / total) * Math.PI * 2;
   return {
     x: MAPA.ancho / 2 + Math.cos(angulo) * RADIO_APARICION,
     y: MAPA.alto / 2 + Math.sin(angulo) * RADIO_APARICION,
@@ -107,17 +115,26 @@ function posicionInicial(indice) {
 }
 
 /**
+ * Tipo de evolución según el lugar en la lista. El primero es Vaccine como Agumon.
+ * @param {number} indice Posición del jugador en la lista.
+ * @returns {TipoData} Tipo de orbe que lo hace evolucionar.
+ */
+function tipoSegunIndice(indice) {
+  return indice === 0 ? TIPO_JUGADOR_LOCAL : TIPOS_DATA[indice % TIPOS_DATA.length];
+}
+
+/**
  * Crea un jugador con los valores de inicio.
- * @param {number} id Id y posición en la lista.
- * @param {string} nombre Nickname.
- * @param {boolean} esBot Si lo controla la compu.
- * @param {TipoData} tipoEvolucion Tipo de orbe que lo hace evolucionar.
+ * @param {Humano} datos Id y nombre.
+ * @param {number} indice Posición en la lista.
+ * @param {number} total Cuántos jugadores hay.
  * @returns {Jugador} Jugador nuevo.
  */
-function crearJugador(id, nombre, esBot, tipoEvolucion) {
+function crearJugador(datos, indice, total) {
   return {
-    id, nombre, esBot, tipoEvolucion,
-    ...posicionInicial(id),
+    ...datos,
+    tipoEvolucion: tipoSegunIndice(indice),
+    ...posicionInicial(indice, total),
     hp: HP_INICIAL,
     puntajeMaximo: HP_INICIAL,
     etapa: 1,
@@ -130,33 +147,29 @@ function crearJugador(id, nombre, esBot, tipoEvolucion) {
 }
 
 /**
- * Crea la lista de jugadores: el local (id 0) y los bots.
- * @param {string} nombreLocal Nickname del jugador local.
+ * Crea la lista de jugadores con las personas de la sala, cada una con el mismo id
+ * que le dio la sala.
+ * @param {Humano[]} humanos Personas de la sala.
  * @returns {Jugador[]} Todos los jugadores.
  */
-function crearJugadores(nombreLocal) {
-  const jugadores = [crearJugador(0, nombreLocal, false, TIPO_JUGADOR_LOCAL)];
-  for (let id = 1; id < CANTIDAD_JUGADORES; id++) {
-    const tipo = TIPOS_DATA[id % TIPOS_DATA.length];
-    jugadores.push(crearJugador(id, NOMBRES_BOTS[id - 1], true, tipo));
-  }
-  return jugadores;
+function crearJugadores(humanos) {
+  return humanos.map(({ id, nombre }, indice) => crearJugador({ id, nombre }, indice, humanos.length));
 }
 
 /**
  * Crea el estado de una partida nueva. Es la única fuente de verdad del juego.
- * @param {string} nombreLocal Nickname del jugador local.
+ * @param {Humano[]} humanos Personas que juegan.
  * @returns {EstadoJuego} Estado inicial.
  */
-export function crearEstadoInicial(nombreLocal) {
+export function crearEstadoInicial(humanos) {
   return {
     fase: 'jugando',
     tiempoRestante: DURACION_PARTIDA,
     zona: { x: MAPA.ancho / 2, y: MAPA.alto / 2, radio: RADIO_ZONA_INICIAL },
-    jugadores: crearJugadores(nombreLocal),
+    jugadores: crearJugadores(humanos),
     orbes: [],
     proyectiles: [],
-    jugadorLocalId: 0,
+    jugadorLocalId: null,
     entrada: crearIntencion(),
     eventos: [],
     ganadorId: null,

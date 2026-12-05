@@ -3,7 +3,8 @@
 /* va despues de tokens.css y common.css.
    en el diseño el lobby es el mapa con el tutorial encima, pero lobby.html es
    una tabla, asi que se deja el fondo de cuadricula del mapa y lo demas va en
-   tarjetas. una columna en celular y dos de 48rem para arriba */
+   tarjetas. una columna en celular y dos de 48rem para arriba.
+   lo de adentro lo llena js/lobby/ con lo que manda el servidor */
 
 /* el main de common viene centrado, aca ocupa todo el ancho para que la
    cuadricula llegue a los bordes, y el padding centra el contenido */
@@ -13,13 +14,17 @@
   display: grid;
   grid-template-areas:
     "titulo"
-    "tiempo"
+    "codigo"
+    "aviso"
+    "config"
     "jugadores"
-    "controles"
-    "acciones";
+    "resultados"
+    "marcadores"
+    "controles";
   grid-template-columns: minmax(0, 1fr);
   gap: var(--espacio-4);
   align-content: start;
+  align-items: start;
   max-width: none;
   padding-inline: max(var(--margen-lateral), (100% - var(--ancho-contenido)) / 2);
   background:
@@ -35,14 +40,15 @@
 }
 
 
-/* tiempo para iniciar
-   la etiqueta chiquita en mayuscula y el numero grande, como en el diseño */
-.lobby__tiempo {
-  grid-area: tiempo;
+/* codigo de la sala
+   la etiqueta chiquita en mayuscula y el codigo grande, como el reloj del diseño.
+   es lo que se dicta en voz alta para que entren los demas */
+.lobby__codigo {
+  grid-area: codigo;
   text-align: center;
 }
 
-.lobby__tiempo h2 {
+.lobby__codigo h2 {
   margin: 0;
   font-size: var(--texto-mini);
   font-weight: 600;
@@ -51,27 +57,62 @@
   letter-spacing: 0.08em;
 }
 
-.lobby__tiempo p {
-  margin: 0;
+.lobby__codigo h2 + p {
+  margin: var(--espacio-1) 0;
   font-family: var(--fuente-titulo);
   font-size: 3rem;
   font-weight: 700;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+}
+
+.lobby__pista {
+  margin: 0;
+  font-size: var(--texto-chico);
+  color: var(--color-texto-suave);
 }
 
 
-/* jugadores conectados
-   en celular la tabla no cabia con el padding normal, se achica la letra y
+/* aviso de conexion y errores. si no dice nada no se ve */
+.lobby__aviso {
+  grid-area: aviso;
+  justify-self: center;
+  margin: 0;
+  padding: var(--espacio-2) var(--espacio-4);
+  font-weight: 600;
+  text-align: center;
+  border: var(--borde);
+  border-radius: var(--radio-pastilla);
+  background: var(--color-fondo);
+}
+
+.lobby__aviso:empty {
+  display: none;
+}
+
+
+/* jugadores y resultados
+   en celular las tablas no cabian con el padding normal, se achica la letra y
    el padding. el overflow es por si un nickname largo no entra */
-.lobby__jugadores {
-  grid-area: jugadores;
+.lobby__jugadores,
+.lobby__resultados {
   min-width: 0;
   padding: var(--espacio-3) var(--espacio-2);
   overflow-x: auto;
 }
 
+.lobby__jugadores {
+  grid-area: jugadores;
+}
+
+.lobby__resultados {
+  grid-area: resultados;
+}
+
 .lobby__jugadores h2,
+.lobby__config h2,
+.lobby__resultados h2,
+.lobby__marcadores h2,
 .lobby__controles h2 {
   margin-top: 0;
   font-size: var(--titulo-3);
@@ -102,19 +143,22 @@
   height: 0.75rem;
 }
 
-.lobby__jugadores table {
+.lobby__jugadores table,
+.lobby__resultados table {
   font-size: var(--texto-chico);
 }
 
 .lobby__jugadores th,
-.lobby__jugadores td {
+.lobby__jugadores td,
+.lobby__resultados th,
+.lobby__resultados td {
   padding-inline: var(--espacio-1);
 }
 
 
 /* estado de cada jugador
-   ademas del color, listo lleva un circulo lleno y esperando uno punteado
-   que gira, asi no depende solo del color (y el texto ya lo dice).
+   ademas del color, conectado lleva un circulo lleno y desconectado uno punteado
+   que gira mientras espera que vuelva, asi no depende solo del color (y el texto ya lo dice).
    es un td, por eso nada de flex aca, se rompe la tabla */
 .estado {
   font-weight: 600;
@@ -132,24 +176,24 @@
   border-radius: 50%;
 }
 
-.estado--listo {
+.estado--conectado {
   color: var(--color-victoria);
 }
 
-.estado--listo::before {
+.estado--conectado::before {
   background: currentcolor;
 }
 
-.estado--esperando {
+.estado--desconectado {
   color: var(--color-acento-texto);
 }
 
-.estado--esperando::before {
+.estado--desconectado::before {
   border-style: dashed;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .estado--esperando::before {
+  .estado--desconectado::before {
     animation: girar 3s linear infinite;
   }
 }
@@ -196,47 +240,91 @@
 }
 
 
-/* listo y entrar */
-.lobby__acciones {
+/* la partida
+   el anfitrion ve el boton de iniciar, los demas solo la pista de a quien se espera */
+.lobby__config {
+  grid-area: config;
+}
+
+.lobby__formulario {
   display: flex;
   flex-wrap: wrap;
-  grid-area: acciones;
   gap: var(--espacio-3);
-  justify-content: center;
+  align-items: end;
+  margin-bottom: var(--espacio-2);
+}
+
+/* el display de arriba le gana al hidden del navegador, sin esto los que no son
+   anfitrion tambien veian el formulario */
+.lobby__formulario[hidden] {
+  display: none;
+}
+
+/* deshabilitado mientras no haya 2 conectados, la pista de abajo dice por que */
+.lobby__config .boton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
+}
+
+
+/* mejores marcadores de este navegador */
+.lobby__marcadores {
+  grid-area: marcadores;
+}
+
+.marcadores {
+  display: grid;
+  gap: var(--espacio-2);
   margin: 0;
+  padding-left: var(--espacio-4);
 }
 
-/* sobre la cuadricula el boton de borde se perdia, va con fondo blanco */
-.lobby__acciones .boton--borde {
-  background: var(--color-fondo);
+.marcadores li {
+  font-size: var(--texto-chico);
+  color: var(--color-texto-suave);
+}
+
+.marcadores strong {
+  font-family: var(--fuente-titulo);
+  font-size: var(--texto-normal);
+  color: var(--color-texto);
 }
 
 
-/* compu: jugadores a la izquierda y controles a la derecha */
+/* compu: jugadores a la izquierda, partida y marcadores a la derecha,
+   y abajo a todo lo ancho los resultados (son 5 columnas) y los controles */
 @media (width >= 48rem) {
   .lobby {
     grid-template-areas:
       "titulo titulo"
-      "tiempo tiempo"
-      "jugadores controles"
-      "acciones acciones";
+      "codigo codigo"
+      "aviso aviso"
+      "jugadores config"
+      "jugadores marcadores"
+      "resultados resultados"
+      "controles controles";
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 
-  .lobby__tiempo p {
+  .lobby__codigo h2 + p {
     font-size: 4rem;
   }
 
-  .lobby__jugadores {
+  .lobby__jugadores,
+  .lobby__resultados {
     padding: var(--espacio-4);
   }
 
-  .lobby__jugadores table {
+  .lobby__jugadores table,
+  .lobby__resultados table {
     font-size: var(--texto-normal);
   }
 
   .lobby__jugadores th,
-  .lobby__jugadores td {
+  .lobby__jugadores td,
+  .lobby__resultados th,
+  .lobby__resultados td {
     padding-inline: var(--espacio-3);
   }
 }
