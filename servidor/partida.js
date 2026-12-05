@@ -1,4 +1,4 @@
-// partida en el server (persona 2): cada sala corre su loop con los pasos de logica
+// partida en el server: cada sala corre su loop con los pasos de logica
 // y le manda el estado a todos. salas.js ya reviso la sala y el anfitrion antes de llamar aca.
 // el estado viaja empaquetado, el cliente lo arma con desempaquetarEstado de js/paquete.js
 

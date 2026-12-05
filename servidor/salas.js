@@ -1,4 +1,4 @@
-// salas del servidor (persona 1): crear, unirse, iniciar y salir.
+// salas del servidor: crear, unirse, iniciar y salir.
 // es el unico archivo que escucha los mensajes de Socket.IO. lo de la partida se lo
 // pasa a partida.js y la reconexion a reconexion.js. ningun mensaje tumba el servidor:
 // los errores siempre vuelven en la respuesta como { ok: false, error }.
