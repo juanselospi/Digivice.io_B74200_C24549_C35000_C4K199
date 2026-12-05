@@ -522,3 +522,30 @@ kbd {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* encabezado de lobby y juego en celular: una sola fila y mas bajo, asi deja
+   lugar para la sala o el mapa. lo de "4 de 6 jugadores" ya sale en la pagina */
+@media (width < 48rem), (height < 30rem) {
+  .encabezado--partida {
+    flex-wrap: nowrap;
+    gap: var(--espacio-2);
+    padding-block: var(--espacio-2);
+  }
+
+  .encabezado--partida .encabezado__logo img {
+    width: 5rem;
+    height: auto;
+  }
+
+  .encabezado--partida .encabezado__dato--suave {
+    display: none;
+  }
+
+  .encabezado--partida .boton {
+    min-height: 2.5rem;
+    padding-inline: var(--espacio-3);
+    font-size: var(--texto-chico);
+    white-space: nowrap;
+  }
+}

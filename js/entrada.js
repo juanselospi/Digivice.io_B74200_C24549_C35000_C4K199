@@ -1,8 +1,9 @@
-// entrada del jugador local: flechas/WASD, barra espaciadora, mouse y tap en movil.
+// entrada del jugador local: flechas/WASD, barra espaciadora, joystick en celular y mouse.
 // el cliente no mueve a nadie: le manda al servidor la direccion ('intencion') y el especial.
 // el especial sale hacia donde se mueve con flechas o joystick, y si esta quieto hacia el mouse.
 
 import { TICKS_POR_SEGUNDO } from './config.js';
+import { arrastrarJoystick, crearJoystick, esconderJoystick, mostrarJoystick } from './joystick.js';
 
 /** @typedef {import('socket.io-client').Socket} Socket */
 
@@ -14,8 +15,8 @@ const DIRECCION_TECLA = {
   ArrowRight: [1, 0], KeyD: [1, 0],
 };
 
-/** Distancia mínima en px del centro del mapa para que el tap mueva o el mouse apunte. */
-const ZONA_MUERTA_TAP = 10;
+/** Distancia mínima en px del centro del mapa para que el mouse mueva o apunte. */
+const ZONA_MUERTA_MOUSE = 10;
 
 /** Milisegundos mínimos entre dos 'intencion', así arrastrar el dedo no llena el socket. */
 const ESPERA_ENVIO = 1000 / TICKS_POR_SEGUNDO;
@@ -128,16 +129,27 @@ function direccionTeclado(teclas) {
 }
 
 /**
- * Dirección desde el centro del mapa (donde está el jugador) hacia el dedo.
+ * Dirección desde el centro del mapa (donde está el jugador) hacia el mouse.
  * @param {HTMLCanvasElement} lienzo Canvas del mapa.
- * @param {PointerEvent} evento Evento del tap o del mouse.
+ * @param {PointerEvent} evento Evento del mouse.
  * @returns {{dx: number, dy: number}} Dirección normalizada.
  */
-function direccionTap(lienzo, evento) {
+function direccionMouse(lienzo, evento) {
   const caja = lienzo.getBoundingClientRect();
   const dx = evento.clientX - (caja.left + caja.width / 2);
   const dy = evento.clientY - (caja.top + caja.height / 2);
-  return Math.hypot(dx, dy) < ZONA_MUERTA_TAP ? { dx: 0, dy: 0 } : normalizar(dx, dy);
+  return Math.hypot(dx, dy) < ZONA_MUERTA_MOUSE ? { dx: 0, dy: 0 } : normalizar(dx, dy);
+}
+
+/**
+ * Dirección según el puntero: con el mouse hacia donde apunta, con el dedo el joystick.
+ * @param {HTMLCanvasElement} lienzo Canvas del mapa.
+ * @param {import('./joystick.js').Joystick} joystick Joystick de la página.
+ * @param {PointerEvent} evento Evento del puntero.
+ * @returns {{dx: number, dy: number}} Dirección.
+ */
+function direccionPuntero(lienzo, joystick, evento) {
+  return evento.pointerType === 'mouse' ? direccionMouse(lienzo, evento) : arrastrarJoystick(joystick, evento);
 }
 
 /**
@@ -167,21 +179,60 @@ function escucharTeclado(control) {
 }
 
 /**
- * Escucha el tap (o arrastrar con el mouse) sobre el mapa para moverse hacia ese punto.
+ * Escucha el mapa: con el dedo aparece el joystick donde se apoya, y con el mouse
+ * (apretado) se camina hacia donde apunta. Solo cuenta el primer dedo, así se puede
+ * tocar el especial con el otro.
  * @param {Control} control Estado de la entrada.
  * @param {HTMLCanvasElement} lienzo Canvas del mapa.
+ * @param {import('./joystick.js').Joystick} joystick Joystick de la página.
  */
-function escucharTap(control, lienzo) {
-  const soltar = () => cambiarDireccion(control, { dx: 0, dy: 0 });
+function escucharPuntero(control, lienzo, joystick) {
+  let dedo = null;
   lienzo.addEventListener('pointerdown', (evento) => {
-    lienzo.setPointerCapture(evento.pointerId);
-    cambiarDireccion(control, direccionTap(lienzo, evento));
+    if (dedo !== null) return;
+    dedo = evento.pointerId;
+    lienzo.setPointerCapture(dedo);
+    if (evento.pointerType !== 'mouse') mostrarJoystick(joystick, evento);
+    cambiarDireccion(control, direccionPuntero(lienzo, joystick, evento));
   });
   lienzo.addEventListener('pointermove', (evento) => {
-    if (lienzo.hasPointerCapture(evento.pointerId)) cambiarDireccion(control, direccionTap(lienzo, evento));
+    if (evento.pointerId === dedo) cambiarDireccion(control, direccionPuntero(lienzo, joystick, evento));
   });
+  const soltar = (evento) => {
+    if (evento.pointerId !== dedo) return;
+    dedo = null;
+    esconderJoystick(joystick);
+    cambiarDireccion(control, { dx: 0, dy: 0 });
+  };
   lienzo.addEventListener('pointerup', soltar);
   lienzo.addEventListener('pointercancel', soltar);
+}
+
+/**
+ * Botón del especial. Se lanza al apoyar el dedo (no al soltarlo), así responde
+ * al toque y se puede cancelar el touchend, que es lo que safari usa para hacer
+ * zoom cuando se toca dos veces seguidas.
+ * @param {Control} control Estado de la entrada.
+ * @param {HTMLButtonElement} boton Botón del especial.
+ */
+function escucharBotonEspecial(control, boton) {
+  boton.addEventListener('pointerdown', (evento) => {
+    evento.preventDefault();
+    lanzarEspecial(control);
+  });
+  // con enter sobre el botón solo llega el click (detail 0), sin pointerdown
+  boton.addEventListener('click', (evento) => {
+    if (evento.detail === 0) lanzarEspecial(control);
+  });
+  boton.addEventListener('touchend', (evento) => evento.preventDefault());
+}
+
+/**
+ * Safari en iphone ignora user-scalable y hace zoom al pellizcar, por ejemplo con
+ * un dedo en el joystick y otro en el especial. Su evento propio lo deja cancelar.
+ */
+function bloquearPellizco() {
+  document.addEventListener('gesturestart', (evento) => evento.preventDefault());
 }
 
 /**
@@ -193,7 +244,7 @@ function escucharTap(control, lienzo) {
 function escucharMira(control, lienzo) {
   window.addEventListener('pointermove', (evento) => {
     if (evento.pointerType !== 'mouse') return;
-    const mira = direccionTap(lienzo, evento);
+    const mira = direccionMouse(lienzo, evento);
     if (apunta(mira)) control.mira = mira;
   });
 }
@@ -203,18 +254,20 @@ function escucharMira(control, lienzo) {
  * @param {Socket} socket Conexión con el servidor.
  * @param {HTMLCanvasElement} lienzo Canvas del mapa.
  * @param {HTMLButtonElement} botonEspecial Botón del ataque especial (para tap en móvil).
+ * @param {SVGSVGElement} dibujoJoystick Svg del joystick que sale al tocar el mapa.
  * @returns {() => void} Vuelve a mandar la dirección actual. Sirve al reconectar,
  *   porque mientras no hubo conexión el servidor dejó quieto al Digimon.
  */
-export function configurarEntrada(socket, lienzo, botonEspecial) {
+export function configurarEntrada(socket, lienzo, botonEspecial, dibujoJoystick) {
   /** @type {Control} */
   const control = {
     socket, direccion: { dx: 0, dy: 0 }, enviada: '0,0', ultimoEnvio: 0, pendiente: null,
     mira: null, ultimaDireccion: null,
   };
   escucharTeclado(control);
-  escucharTap(control, lienzo);
+  escucharPuntero(control, lienzo, crearJoystick(dibujoJoystick));
   escucharMira(control, lienzo);
-  botonEspecial.addEventListener('click', () => lanzarEspecial(control));
+  escucharBotonEspecial(control, botonEspecial);
+  bloquearPellizco();
   return () => enviarDireccion(control, true);
 }

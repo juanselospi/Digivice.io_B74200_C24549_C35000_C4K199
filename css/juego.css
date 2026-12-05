@@ -29,6 +29,13 @@
   min-height: 38rem;
   max-width: none;
   padding: var(--espacio-2);
+
+  /* en celular, dejar el dedo apretado no selecciona texto ni abre el menu.
+     safari todavia necesita los prefijos */
+  -webkit-touch-callout: none;
+  /* stylelint-disable-next-line property-no-vendor-prefix */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 
@@ -67,6 +74,10 @@
   font-family: var(--fuente-titulo);
   border-radius: var(--radio);
   background: var(--color-modal);
+
+  /* ni doble toque ni pellizco: con un dedo en el joystick y otro en el
+     especial, safari lo tomaba como pellizcar para hacer zoom */
+  touch-action: none;
 }
 
 .hud:not(:has(button)) {
@@ -369,6 +380,9 @@
   border-radius: 50%;
   background: var(--color-fondo);
   transition: transform var(--transicion);
+
+  /* igual que en .hud: sin zoom al tocarlo varias veces seguidas */
+  touch-action: none;
 }
 
 .ataque__boton::before {
@@ -720,5 +734,177 @@
   30% {
     box-shadow: 0 0 1.5rem 0.5rem var(--color-aviso);
     transform: scale(1.04);
+  }
+}
+
+
+/* toque en celular: sin zoom con doble toque (pasaba al apretar el especial
+   varias veces seguidas). lo de no seleccionar texto esta en .partida */
+body {
+  touch-action: manipulation;
+}
+
+/* joystick (js/joystick.js): sale donde se apoya el dedo sobre el mapa.
+   mide el doble del radio que usa el JS (56px). la palanca llega hasta el borde
+   de la base y la mitad queda afuera, por eso el overflow visible */
+.joystick {
+  position: absolute;
+  z-index: 1;
+  width: 7rem;
+  aspect-ratio: 1;
+  overflow: visible;
+  pointer-events: none;
+  translate: -50% -50%;
+}
+
+/* el hidden de html no aplica solo a un svg en todos los navegadores */
+.joystick[hidden] {
+  display: none;
+}
+
+.joystick__base {
+  fill: var(--color-modal);
+  stroke: var(--color-texto-suave);
+  stroke-width: 2;
+}
+
+.joystick__palanca {
+  fill: var(--color-texto);
+  opacity: 0.7;
+}
+
+
+/* celular, de pie o acostado
+   la partida ocupa justo la pantalla, sin scroll: se esconde el pie y el HUD
+   se achica para que quede mapa donde jugar. va al final para ganarle al
+   media de compu, que tambien aplica a un celular acostado */
+@media (width < 48rem), (height < 30rem) {
+  body {
+    height: 100dvh;
+  }
+
+  .pie {
+    display: none;
+  }
+
+  .partida {
+    --anillo: 6rem;
+    --ataque: 4.5rem;
+
+    min-height: 0;
+    gap: var(--espacio-1);
+    padding: var(--espacio-2);
+
+    /* la onda del especial (scale 1.7) se salia por la orilla y daba scroll de lado */
+    overflow: hidden;
+  }
+
+  /* opaco: en celular el HUD tapa mas mapa y con el 90% los orbes de atras
+     se veian como puntos metidos en los paneles */
+  .hud {
+    padding: var(--espacio-1) var(--espacio-2);
+    background: var(--color-fondo);
+  }
+
+  .digimon__puntaje,
+  .tiempo__reloj {
+    font-size: var(--titulo-2);
+  }
+
+  /* en el aro chico no cabian tres lineas y "18/20 Vaccine" se montaba en el
+     borde. adentro quedan la etapa y el puntaje, la evolucion pasa abajo en lugar
+     de la pastilla del tipo (que ya decia lo mismo) y "Puntaje / HP" queda solo
+     para lectores de pantalla */
+  .digimon__evolucion {
+    grid-area: 5 / 3 / 6 / 5;
+    align-self: center;
+    width: auto;
+    margin-top: var(--espacio-1);
+    text-align: start;
+  }
+
+  .digimon__tipo {
+    display: none;
+  }
+
+  .digimon__etiqueta {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* el ataque y el costo del especial ya salen en el boton */
+  .digimon__stat,
+  .ataque__ayuda {
+    display: none;
+  }
+
+  .leaderboard__lista,
+  .ataque__boton {
+    font-size: var(--texto-mini);
+  }
+
+  .leaderboard__lista li:nth-child(n + 4):not([aria-current="true"]) {
+    display: none;
+  }
+
+  .leyenda {
+    bottom: var(--espacio-2);
+    left: var(--espacio-2);
+  }
+}
+
+/* celular acostado: el HUD va en las esquinas como en compu, aunque la pantalla
+   mida menos de 48rem (safari en iphone deja unos 750 x 270 px por el notch y las
+   barras). como queda poca altura, el aro es mas chico y se quita lo que se repite */
+@media (orientation: landscape) and (height < 30rem) {
+  .encabezado--partida {
+    padding-block: var(--espacio-1);
+  }
+
+  .encabezado--partida .boton {
+    min-height: 2rem;
+  }
+
+  .partida {
+    --anillo: 5rem;
+    --ataque: 4rem;
+
+    grid-template:
+      "digimon tiempo leaderboard" auto
+      ". . ." 1fr
+      ". vista ataque" auto / 1fr auto 1fr;
+  }
+
+  .digimon {
+    justify-self: start;
+  }
+
+  .leaderboard {
+    justify-self: end;
+    width: 11rem;
+  }
+
+  .digimon__puntaje,
+  .tiempo__reloj {
+    font-size: var(--titulo-3);
+  }
+
+  /* el boton es mas chico, con el icono de siempre no cabia el costo */
+  .ataque__boton::before {
+    width: 1.25rem;
+  }
+
+  /* el nombre ya sale en el mapa, asi la evolucion usa toda la fila */
+  .digimon__nombre {
+    display: none;
+  }
+
+  .digimon__evolucion {
+    grid-column: 1 / -1;
+    text-align: center;
   }
 }
