@@ -1,4 +1,4 @@
-// reconexion de un jugador que se cayo o recargo la pagina (persona 3).
+// reconexion de un jugador que se cayo o recargo la pagina.
 // el token lo crea salas.js al crear o unirse y solo lo tiene el navegador del jugador
 // (en sessionStorage). con ese token recupera su lugar: mismo id, mismo digimon.
 // el lugar no se guarda para siempre: si no vuelve en TIEMPO_PARA_VOLVER sale de la sala,

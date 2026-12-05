@@ -1,4 +1,4 @@
-// lo que el navegador recuerda del jugador (persona 3).
+// lo que el navegador recuerda del jugador.
 // sessionStorage: la sesion de la sala (codigo, token, id). es uno por pestaña y sobrevive
 // a recargar, asi dos ventanas en la misma compu no se roban el lugar.
 // localStorage: el nombre y los mejores marcadores, que se quedan aunque se cierre todo.

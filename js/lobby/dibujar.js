@@ -1,4 +1,4 @@
-// dibuja la sala de espera a partir del ultimo mensaje 'sala' (persona 3).
+// dibuja la sala de espera a partir del ultimo mensaje 'sala'.
 // solo lee el objeto lobby y escribe en el DOM. los nombres los escribe otra gente,
 // por eso todo va con textContent y nunca con innerHTML.
 

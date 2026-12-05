@@ -1,4 +1,4 @@
-// resultados de la ultima partida y mejores marcadores del navegador (persona 3).
+// resultados de la ultima partida y mejores marcadores del navegador.
 // los resultados vienen del servidor en el mensaje 'sala', los marcadores de localStorage.
 
 import { ETAPAS } from '../config.js';

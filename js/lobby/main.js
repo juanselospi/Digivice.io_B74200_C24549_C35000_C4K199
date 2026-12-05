@@ -1,4 +1,4 @@
-// sala de espera en tiempo real (persona 3): se conecta, vuelve a la sala con la sesion
+// sala de espera en tiempo real: se conecta, vuelve a la sala con la sesion
 // de esta pestaña y redibuja cada vez que llega el mensaje 'sala'.
 // cuando el anfitrion inicia, todos pasan a juego.html, que reconecta con la misma sesion.
 

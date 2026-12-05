@@ -1,4 +1,4 @@
-// conexion con el servidor y reconexion del lado del cliente (persona 3).
+// conexion con el servidor y reconexion del lado del cliente.
 // lo usan lobby.html y juego.html: cada vez que socket.io se conecta (al cargar y despues
 // de cada corte de red) hay que volver a mandar 'reconectar', porque el socket nuevo
 // tiene otro id y el servidor no lo reconoce hasta que manda el token.
